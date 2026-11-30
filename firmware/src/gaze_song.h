@@ -1,0 +1,1499 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* GAZE-1 Generative Shoegaze Song Creator, 4-Bar Phrase Composer & Preset Song Player.
+ * Features:
+ *   - 4-bar (64-step) Verse A + 4-bar (64-step) Wall/Chorus B melodic phrasing
+ *   - Real 24-bar musical arrangement arc (INTRO filter swell -> VERSE -> WALL climax -> HAZE breakdown)
+ *   - Bar-4 turnaround drum fills, crash downbeats & passing-note bass walks
+ *   - 8 Handcrafted Preset Songs (P1..P8) + 99 rich Generative Songs (#01..#99)
+ *   - 6 Tessera-inspired generators (GAZE, EUCLID, MARKOV, TURING, DRIFT, ANSWER) + EVOLVE & DEVELOP
+ * Pure integer arithmetic — zero float, zero 64-bit division. */
+#pragma once
+#include <stdint.h>
+#include "gaze_presets.h"
+#include "gaze_dsp.h"
+
+enum {
+    SEC_INTRO = 0,
+    SEC_VERSE = 1,
+    SEC_WALL  = 2,
+    SEC_HAZE  = 3
+};
+
+static const char *const SEC_NAMES[4] = {"INTRO", "VERSE", "WALL", "HAZE"};
+
+enum {
+    GEN_GAZE   = 0,
+    GEN_EUCLID = 1,
+    GEN_MARKOV = 2,
+    GEN_TURING = 3,
+    GEN_DRIFT  = 4,
+    GEN_ANSWER = 5,
+    GEN_NMODES = 6
+};
+
+static const char *const GEN_NAMES[GEN_NMODES] = {
+    "GAZE", "EUCLID", "MARKOV", "TURING", "DRIFT", "ANSWER"
+};
+
+/* Lead cell encoding:
+ *   -1   = rest (release lead)
+ *   0..3 = trigger chord tone index (0=root, 1=5th, 2=7th/9th, 3=top extension)
+ *   4..7 = trigger chord tone index (0..3) +12 semitones (soaring octave lift!)
+ *   10   = hold/tie previous note */
+#define LEAD_REST (-1)
+#define LEAD_HOLD 10
+
+/* Harmonic form & repetition pacing variety (not all the time — mixed across songs!) */
+enum {
+    FORM_CLASSIC   = 0, /* Standard 3-progression arc (Verse -> Wall -> Bridge) */
+    FORM_HYPNOTIC  = 1, /* Longer passages on same chords (2-bar holds + 4-bar Intro/Haze drone) */
+    FORM_REPRISE   = 2, /* Returns to main progression in Verse & Wall (texture/melody shift) */
+    FORM_TWO_CHORD = 3  /* Hypnotic 2-chord pendulum in Intro/Verse/Haze, opens up in Wall */
+};
+
+/* Breathing / space / dynamic rest variety across songs (not all the time!) */
+enum {
+    BREATH_DRIVING  = 0, /* Full-energy shoegaze pocket & fills */
+    BREATH_AIRY     = 1, /* Open bar-4 tails, gentle Intro/Haze, lead rests */
+    BREATH_FLOATING = 2  /* Lush held-chord blooms, drumless Intro/Haze & pre-Wall hush */
+};
+
+typedef struct {
+    volatile uint8_t playing;
+    volatile uint8_t section;       /* 0..3 */
+    volatile uint8_t bar;           /* 0..23 within song cycle */
+    volatile uint8_t step;          /* 0..15 16th-note step in bar */
+    volatile uint8_t chord_idx;     /* 0..3 current bar chord in progression */
+    volatile uint8_t prog_verse;    /* index into GAZE_PROGS (0..19) */
+    volatile uint8_t prog_wall;     /* complementary progression for WALL */
+    volatile uint8_t prog_bridge;   /* 3rd harmonic section for HAZE/BRIDGE */
+    volatile uint8_t pick_mode;     /* PICK_WALL / PICK_ARP_UP / PICK_POWER / PICK_DRIFT */
+    volatile uint8_t chord_bars;    /* 1 or 2 bars per chord */
+    volatile uint8_t form_style;    /* FORM_CLASSIC / FORM_HYPNOTIC / FORM_REPRISE / FORM_TWO_CHORD */
+    volatile uint8_t breath_mode;   /* BREATH_DRIVING / BREATH_AIRY / BREATH_FLOATING */
+    volatile uint8_t prev_chord_idx;/* chord_idx of previous bar (to let held chords ring!) */
+    volatile uint8_t scene;         /* 0=AUTO, 1=VERSE, 2=WALL, 3=BRIDGE */
+    volatile uint8_t arp_idx;       /* rolling string index for PICK_ARP_UP */
+    volatile uint8_t beat_flash;    /* countdown frames for PLAY LED pulse */
+    volatile uint8_t gen_mode;      /* 0..5 */
+    volatile uint8_t evolve_on;     /* 1 = EVOLVE + DEVELOP active */
+    volatile uint8_t cycle;         /* completed 24-bar cycles */
+    volatile uint8_t preset_song;   /* 0..7 = handcrafted preset song, 255 = generative */
+    volatile uint8_t active_chord_root;
+    volatile uint8_t active_chord_notes[4];
+    char active_chord_name[10];
+
+    /* Rich 4-bar musical arrangement (distinct Verse A vs Wall B melodies + rhythmic variety!) */
+    uint8_t strum_a[16];            /* Verse strum rhythm */
+    uint8_t strum_b[16];            /* Wall/Chorus fuller strum rhythm */
+    uint8_t bass_mask[16];          /* 0=rest, 1=root, 2=octave, 3=fifth */
+    int8_t  lead_a[4][16];          /* 4-bar (64-step) Verse melodic phrase (Call/Answer/Lift/Cadence) */
+    int8_t  lead_b[4][16];          /* 4-bar (64-step) Wall/Chorus soaring hook */
+    uint8_t drum_kick[16];
+    uint8_t drum_snare[16];
+    uint8_t drum_hat[16];
+    uint16_t turing_reg;
+
+    uint32_t samp_acc;
+    uint32_t rng_state;
+    uint8_t  cur_prog_id;
+} gaze_song_t;
+
+static gaze_song_t g_song;
+static uint32_t g_voice_age = 1u;
+static uint8_t  g_custom_prog[4] = {0u, 3u, 4u, 7u}; /* Default: bright Major Iadd9 -> IVmaj7 -> Vsus4 -> Imaj9 */
+static uint8_t  g_custom_prog_on = 0u;
+static volatile uint8_t g_live_lead_mode = 0u; /* 1 = keyboard solos live on Counter-Lead voice over song */
+static volatile uint8_t g_rec_armed = 0u;      /* 1 = REC armed (step-seq when stopped, live overdub when playing) */
+static uint8_t  g_rec_chord_mode = 0u;         /* 1 = recording 4-bar custom chords on MYCH page */
+static uint8_t  g_rec_chord_slot = 0u;         /* 0..3 next custom chord bar slot */
+static uint8_t  g_rec_step = 0u;               /* 0..31 current step in 4-bar step-entry sequencer */
+static uint8_t  g_rec_cleared = 0u;            /* 1 once old lead has been cleared on first recorded note */
+static volatile uint8_t g_user_seq_mode = 0u;  /* 1 = PLAY plays user's step-recorded sequence solo */
+static uint8_t  g_rec_len = 0u;                /* number of recorded 8th-note steps (1..32) */
+static uint8_t  g_user_seq_pos = 0u;           /* playback cursor in user sequence */
+static uint8_t  g_user_seq_last_note = 0u;     /* last played user sequence MIDI note */
+
+#define GAZE_NSEQ_SLOTS 8u
+typedef struct {
+    uint8_t len;                               /* 0 = empty, 1..32 = recorded steps */
+    uint8_t rate_div;                          /* 0 = 1x (8th notes), 1 = 1/2x (quarter notes) */
+    int8_t  notes[32];                         /* LEAD_REST (-1), LEAD_HOLD (10 = Tie), or MIDI 24..108 */
+} gaze_seq_slot_t;
+static gaze_seq_slot_t g_seq_slots[GAZE_NSEQ_SLOTS];
+static uint8_t  g_seq_slot_idx = 0u;           /* active sequence slot 0..7 (S1..S8) */
+static uint8_t  g_seq_rate_div = 0u;           /* active slot step rate: 0 = 1x, 1 = 1/2x */
+
+/* Sequence Song Composer: 3 modes + Backing Band + Bar-Quantized Live Queueing */
+enum {
+    SEQ_MODE_SLOT     = 0, /* Single slot (with bar-quantized live queueing while playing!) */
+    SEQ_MODE_CHAIN    = 1, /* Pattern Chain arranger (g_seq_chain[0..len-1]) */
+    SEQ_MODE_SECTIONS = 2  /* 4-Section Song Mapper (INTRO/VERSE/WALL/HAZE -> S1..S8) */
+};
+#define GAZE_SEQ_CHAIN_MAX 16u
+static volatile uint8_t g_seq_play_mode = SEQ_MODE_SLOT;
+static volatile uint8_t g_seq_backing   = 0u;    /* 0 = Solo sequence, 1 = + Backing Band */
+static volatile uint8_t g_seq_queued    = 255u;  /* 0..7 queued next slot for live switch, 255 = none */
+static uint8_t g_seq_chain[GAZE_SEQ_CHAIN_MAX];  /* slot indices 0..7 */
+static uint8_t g_seq_chain_len = 0u;             /* 0..16 */
+static uint8_t g_seq_chain_pos = 0u;             /* current index in chain */
+static uint8_t g_seq_sec_map[4] = { 0u, 1u, 2u, 3u }; /* INTRO/VERSE/WALL/HAZE -> 0..7 (S1..S8) or 8 (AUTO) */
+
+static void gaze_seq_save_slot(uint8_t slot)
+{
+    uint32_t i;
+    gaze_seq_slot_t *sl = &g_seq_slots[slot & 7u];
+    sl->len = g_rec_len > 32u ? 32u : g_rec_len;
+    sl->rate_div = g_seq_rate_div ? 1u : 0u;
+    for (i = 0u; i < 32u; i++) {
+        uint32_t b = (i >> 3) & 3u;
+        uint32_t s = (i & 7u) << 1;
+        sl->notes[i] = (i < sl->len) ? g_song.lead_a[b][s] : LEAD_REST;
+    }
+}
+
+static void gaze_seq_apply_slot_now(uint8_t slot)
+{
+    uint32_t i;
+    g_seq_slot_idx = slot & 7u;
+    gaze_seq_slot_t *sl = &g_seq_slots[g_seq_slot_idx];
+    g_rec_len = sl->len > 32u ? 32u : sl->len;
+    g_seq_rate_div = sl->rate_div ? 1u : 0u;
+    g_rec_step = 0u;
+    g_user_seq_pos = 0u;
+    g_user_seq_last_note = 0u;
+    if (g_rec_len > 0u) {
+        for (i = 0u; i < 32u; i++) {
+            uint32_t b = (i >> 3) & 3u;
+            uint32_t s = (i & 7u) << 1;
+            int8_t n = (i < g_rec_len) ? sl->notes[i] : LEAD_REST;
+            g_song.lead_a[b][s] = n;
+            g_song.lead_b[b][s] = n;
+            g_song.lead_a[b][s + 1u] = (n >= 24 || n == LEAD_HOLD) ? LEAD_HOLD : LEAD_REST;
+            g_song.lead_b[b][s + 1u] = (n >= 24 || n == LEAD_HOLD) ? LEAD_HOLD : LEAD_REST;
+        }
+        g_user_seq_mode = 1u;
+        g_rec_cleared = 1u;
+    } else {
+        g_user_seq_mode = 0u;
+        g_rec_cleared = 0u;
+    }
+}
+
+static void gaze_seq_load_slot(uint8_t slot)
+{
+    uint8_t s = slot & 7u;
+    /* Bar-quantized live queueing when already playing a user sequence in SLOT mode! */
+    if (g_song.playing && g_user_seq_mode && g_seq_play_mode == SEQ_MODE_SLOT && g_seq_slots[s].len > 0u && s != g_seq_slot_idx) {
+        g_seq_queued = s;
+        return;
+    }
+    g_seq_queued = 255u;
+    gaze_seq_apply_slot_now(s);
+}
+
+static void gaze_seq_chain_push(uint8_t slot)
+{
+    if (g_seq_chain_len < GAZE_SEQ_CHAIN_MAX) {
+        g_seq_chain[g_seq_chain_len++] = slot & 7u;
+        g_seq_play_mode = SEQ_MODE_CHAIN;
+        g_user_seq_mode = 1u;
+    }
+}
+
+static void gaze_seq_chain_pop(void)
+{
+    if (g_seq_chain_len > 0u) g_seq_chain_len--;
+    if (g_seq_chain_pos >= g_seq_chain_len) g_seq_chain_pos = 0u;
+}
+
+static void gaze_seq_clear_slot(uint8_t slot)
+{
+    uint32_t i;
+    gaze_seq_slot_t *sl = &g_seq_slots[slot & 7u];
+    sl->len = 0u;
+    sl->rate_div = 0u;
+    for (i = 0u; i < 32u; i++) sl->notes[i] = LEAD_REST;
+    if ((slot & 7u) == g_seq_slot_idx) {
+        g_rec_len = 0u;
+        g_seq_rate_div = 0u;
+        g_rec_step = 0u;
+        g_user_seq_mode = 0u;
+        g_rec_cleared = 0u;
+    }
+}
+
+static void gaze_seq_set_step(uint8_t idx, int8_t val)
+{
+    uint32_t i;
+    if (idx >= 32u) return;
+    if (!g_rec_cleared) {
+        for (i = 0u; i < 32u; i++) {
+            uint32_t bb = (i >> 3) & 3u, ss = (i & 7u) << 1;
+            g_song.lead_a[bb][ss] = LEAD_REST; g_song.lead_b[bb][ss] = LEAD_REST;
+            g_song.lead_a[bb][ss + 1u] = LEAD_REST; g_song.lead_b[bb][ss + 1u] = LEAD_REST;
+        }
+        g_rec_cleared = 1u;
+    }
+    uint32_t b = (idx >> 3) & 3u;
+    uint32_t s = (idx & 7u) << 1;
+    g_song.lead_a[b][s] = val;
+    g_song.lead_b[b][s] = val;
+    g_song.lead_a[b][s + 1u] = (val >= 24 || val == LEAD_HOLD) ? LEAD_HOLD : LEAD_REST;
+    g_song.lead_b[b][s + 1u] = (val >= 24 || val == LEAD_HOLD) ? LEAD_HOLD : LEAD_REST;
+    if ((uint8_t)(idx + 1u) > g_rec_len && val != LEAD_REST) g_rec_len = (uint8_t)(idx + 1u);
+    if (g_rec_len > 0u) g_user_seq_mode = 1u;
+    gaze_seq_save_slot(g_seq_slot_idx);
+}
+
+static void gaze_seq_record_tie(void)
+{
+    uint8_t pos = g_rec_step & 31u;
+    gaze_seq_set_step(pos, LEAD_HOLD);
+    g_rec_step = (uint8_t)((pos + 1u) & 31u);
+    if (g_rec_len < pos + 1u) g_rec_len = (uint8_t)(pos + 1u);
+    gaze_seq_save_slot(g_seq_slot_idx);
+}
+
+static void gaze_seq_backspace(void)
+{
+    if (g_rec_len == 0u) return;
+    uint8_t pos = (g_rec_step > 0u) ? (uint8_t)(g_rec_step - 1u) : (uint8_t)(g_rec_len - 1u);
+    uint32_t b = (pos >> 3) & 3u;
+    uint32_t s = (pos & 7u) << 1;
+    g_song.lead_a[b][s] = LEAD_REST;
+    g_song.lead_b[b][s] = LEAD_REST;
+    g_song.lead_a[b][s + 1u] = LEAD_REST;
+    g_song.lead_b[b][s + 1u] = LEAD_REST;
+    g_rec_step = pos;
+    if (pos + 1u >= g_rec_len) g_rec_len = pos;
+    if (g_rec_len == 0u) g_user_seq_mode = 0u;
+    gaze_seq_save_slot(g_seq_slot_idx);
+}
+
+static void gaze_seq_copy_slot(uint8_t dst)
+{
+    uint8_t d = dst & 7u;
+    if (d == g_seq_slot_idx) return;
+    gaze_seq_save_slot(g_seq_slot_idx);
+    g_seq_slots[d] = g_seq_slots[g_seq_slot_idx];
+}
+
+static void gaze_seq_set_rate_div(uint8_t div)
+{
+    g_seq_rate_div = div ? 1u : 0u;
+    g_seq_slots[g_seq_slot_idx].rate_div = g_seq_rate_div;
+}
+
+static uint32_t gaze_seq_slots_mask(void)
+{
+    uint32_t i, m = 0u;
+    for (i = 0u; i < GAZE_NSEQ_SLOTS; i++)
+        if (g_seq_slots[i].len > 0u) m |= (1u << i);
+    return m;
+}
+
+static inline const gaze_chord_t *song_get_chord(uint8_t idx)
+{
+    if (g_custom_prog_on) return &GAZE_CUSTOM_PALETTE[g_custom_prog[idx & 3u] & 7u];
+    return &GAZE_PROGS[g_song.cur_prog_id % GAZE_NPROGS].c[idx & 3u];
+}
+
+static void gaze_note_on(uint32_t note, uint32_t vel, uint16_t strum_delay, uint8_t is_song)
+{
+    uint32_t v, lo = 0u, hi = GAZE_NV, pick = 0u, best = 0xFFFFFFFFu;
+    if (note > 115u || !vel) return;
+    if (g_song.playing) {
+        if (is_song) { lo = 0u; hi = 4u; }
+        else         { lo = 4u; hi = GAZE_NV; }
+    }
+    pick = lo;
+    for (v = lo; v < hi; v++) {
+        uint32_t sc = (g_voices[v].note == note && g_voices[v].gate) ? 0u
+                    : g_voices[v].gate ? (2147483648u + g_voices[v].age)
+                    : (uint32_t)g_voices[v].env + 1u;
+        if (sc < best) { best = sc; pick = v; }
+    }
+    g_voices[pick].pend_trig = 0u;
+    __asm__ volatile("" ::: "memory");
+    g_voices[pick].note = (uint8_t)note;
+    g_voices[pick].pend_vel = (uint8_t)(vel > 127u ? 127u : vel);
+    g_voices[pick].is_song = is_song;
+    g_voices[pick].age = ++g_voice_age;
+    g_voices[pick].pend_inc = midi_to_inc(note);
+    g_voices[pick].pend_delay = strum_delay;
+    g_voices[pick].gate = 1u;
+    __asm__ volatile("" ::: "memory");
+    g_voices[pick].pend_trig = 1u;
+}
+
+static void gaze_note_off(uint32_t note, uint8_t is_song)
+{
+    uint32_t v;
+    for (v = 0; v < GAZE_NV; v++) {
+        if (g_voices[v].note == note && g_voices[v].is_song == is_song)
+            g_voices[v].gate = 0u;
+    }
+}
+
+static void gaze_release_song_voices(void)
+{
+    uint32_t v;
+    for (v = 0; v < GAZE_NV; v++)
+        if (g_voices[v].is_song) g_voices[v].gate = 0u;
+    g_lead.gate = 0u;
+    g_bass.gate = 0u;
+}
+
+static int gaze_is_quiet(void)
+{
+    uint32_t v;
+    if (g_song.playing) return 0;
+    for (v = 0; v < GAZE_NV; v++)
+        if (g_voices[v].gate || g_voices[v].env) return 0;
+    if (g_lead.env || g_bass.env) return 0;
+    return 1;
+}
+
+static inline uint32_t song_rand(void)
+{
+    uint32_t x = g_song.rng_state;
+    if (!x) x = 1357924681u;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    g_song.rng_state = x;
+    return x;
+}
+
+static void format_chord_name(char dst[10], uint32_t root_pc, const char *tag)
+{
+    const char *rn = NOTE_NAMES[root_pc % 12u];
+    uint32_t i = 0u;
+    while (*rn && i < 8u) dst[i++] = *rn++;
+    while (*tag && i < 9u) dst[i++] = *tag++;
+    dst[i] = 0;
+}
+
+/* Compose a singing, breathing 4-bar melodic phrase (Sung Verse vs. Soaring Chorus/Wall) */
+static void compose_4bar_melody(int8_t dst[4][16], uint8_t style, uint8_t gen_mode, int is_wall)
+{
+    uint32_t b, s;
+    int8_t prev_tone = (int8_t)(song_rand() % 3u);
+    uint32_t arch = (song_rand() + (is_wall ? 2u : 0u)) & 3u;
+
+    for (b = 0u; b < 4u; b++) {
+        uint8_t hold_left = 0u;
+        for (s = 0u; s < 16u; s++) {
+            dst[b][s] = LEAD_REST;
+            if (hold_left) {
+                dst[b][s] = LEAD_HOLD;
+                hold_left--;
+                continue;
+            }
+            /* Natural sung breathing rests: end of Bar 2, end of Bar 4, and start of Verse Bar 3 */
+            if (b == 1u && s >= 12u) continue;
+            if (b == 3u && s >= 10u) continue;
+            if (!is_wall && b == 2u && s < 2u) continue;
+
+            uint32_t r = song_rand();
+            int trig = 0;
+            if (gen_mode == GEN_ANSWER) {
+                if ((s == 8u || s == 10u || s == 12u) && (r % 10u) < 7u) trig = 1;
+            } else if (gen_mode == GEN_TURING) {
+                if (((g_song.turing_reg >> ((s + b * 3u) & 15u)) & 1u) && (s & 1u) == 0u) trig = 1;
+            } else if (gen_mode == GEN_DRIFT) {
+                if ((s == 0u || s == 8u) && (b != 3u || s == 0u)) trig = 1;
+            } else if (style == STYLE_BLACKGAZE && is_wall) {
+                if ((s % 4u == 0u) && (r % 10u) < 8u) trig = 1;
+            } else if (is_wall) {
+                /* Chorus / Wall: long soaring sustained vocal hooks ("oooh -> aaah") */
+                if (s == 0u || (s == 8u && b != 3u) || (s == 6u && (arch & 1u) && b == 2u)) trig = 1;
+            } else {
+                /* Verse: intimate, conversational shoegaze vocal phrasing */
+                switch (arch) {
+                    case 0: if (s == 0u || s == 4u || (s == 8u && b != 1u)) trig = 1; break;
+                    case 1: if (s == 2u || s == 6u || (s == 10u && b != 1u && b != 3u)) trig = 1; break;
+                    case 2:
+                        if ((b & 1u) == 0u) { if (s == 0u || s == 6u) trig = 1; }
+                        else                { if (s == 2u || s == 8u) trig = 1; }
+                        break;
+                    default: if (s == 0u || s == 5u || (s == 9u && b != 1u && b != 3u)) trig = 1; break;
+                }
+            }
+
+            if (trig) {
+                int8_t tone;
+                if (is_wall) {
+                    /* Soaring chorus extensions (upper chord tones 2..3 + octave lift on peak bars) */
+                    tone = (b == 3u) ? (int8_t)(1 + (r & 1u)) : (int8_t)(2 + (r & 1u));
+                    if (b == 2u || (b == 0u && s == 0u)) tone = (int8_t)(tone + 4);
+                    hold_left = (uint8_t)(5u + (r & 3u)); /* 5..8 steps sustained bloom */
+                } else {
+                    /* Intimate stepwise verse contour across chord tones 0..2 */
+                    int8_t step_dir = (r & 1u) ? 1 : -1;
+                    prev_tone = (int8_t)(prev_tone + step_dir);
+                    if (prev_tone < 0) prev_tone = 1;
+                    if (prev_tone > 2) prev_tone = 1;
+                    tone = (b == 3u && s == 0u) ? 1 : prev_tone;
+                    hold_left = (gen_mode == GEN_DRIFT) ? 5u : (uint8_t)(3u + (r % 3u)); /* 3..5 steps */
+                }
+                dst[b][s] = tone;
+            }
+        }
+    }
+}
+
+/* Compose a cohesive, distinctive generative shoegaze song from (style, seed, root_key) */
+static void song_compose(uint8_t style, uint8_t seed, uint8_t root_key)
+{
+    uint32_t s, p_v, p_w;
+    g_song.rng_state = ((uint32_t)seed * 2654435761u) ^ ((uint32_t)style * 2246822519u)
+                     ^ ((uint32_t)root_key * 3266489917u) ^ 19911104u;
+
+    /* Pick complementary Verse & Wall progressions with wide variety across seeds! */
+    switch (style) {
+        case STYLE_LOVELESS:  p_v = song_rand() & 3u; p_w = (p_v + 1u + (song_rand() % 3u)) & 3u; break;
+        case STYLE_SOON_DUB:  p_v = 4u + (song_rand() & 1u); p_w = (p_v == 4u) ? 5u : 2u; break;
+        case STYLE_SOUVLAKI:  p_v = 6u + (song_rand() & 1u); p_w = (p_v == 6u) ? 7u : 15u; break;
+        case STYLE_NOWHERE:   p_v = 8u + (song_rand() & 1u); p_w = (p_v == 8u) ? 9u : 0u; break;
+        case STYLE_SOMETIMES: p_v = 10u + (song_rand() & 1u); p_w = (p_v == 10u) ? 11u : 3u; break;
+        case STYLE_BLACKGAZE: p_v = 12u + (song_rand() & 1u); p_w = (p_v == 12u) ? 13u : 1u; break;
+        case STYLE_AMBIENT:   p_v = (song_rand() & 1u) ? 14u : 3u; p_w = (p_v == 14u) ? 6u : 14u; break;
+        default:              p_v = (song_rand() & 1u) ? 15u : 0u; p_w = (p_v == 15u) ? 1u : 15u; break;
+    }
+    /* Mix in sunlit Major-key shoegaze progressions (16..19) ~35% of the time (never all the time!) */
+    if ((song_rand() % 3u) == 0u && style != STYLE_AMBIENT) {
+        uint32_t maj_p = 16u + (song_rand() & 3u);
+        if (song_rand() & 1u) p_v = maj_p;
+        p_w = 16u + ((maj_p + 1u) & 3u);
+    } else if ((seed % 3u) == 0u && style != STYLE_AMBIENT) {
+        p_w = (p_v + 1u + (song_rand() % 7u)) % GAZE_NPROGS;
+    }
+    g_song.prog_verse = (uint8_t)p_v;
+    g_song.prog_wall = (uint8_t)p_w;
+    g_song.prog_bridge = (uint8_t)((p_w + 3u + (song_rand() % 5u)) % GAZE_NPROGS);
+    g_song.cur_prog_id = g_song.prog_verse;
+    g_user_seq_mode = 0u;
+    g_song.cycle = 0u;
+    g_song.arp_idx = 0u;
+    g_song.turing_reg = (uint16_t)((song_rand() & 65535u) | 41221u);
+    /* Pick a guitar texture & harmonic rhythm suited to the style and seed */
+    if (style == STYLE_SOUVLAKI || style == STYLE_NOWHERE)
+        g_song.pick_mode = (song_rand() & 1u) ? PICK_ARP_UP : PICK_WALL;
+    else if (style == STYLE_AMBIENT || style == STYLE_SOMETIMES)
+        g_song.pick_mode = PICK_DRIFT;
+    else if (style == STYLE_BLACKGAZE || style == STYLE_LOVELESS)
+        g_song.pick_mode = (song_rand() & 1u) ? PICK_POWER : PICK_WALL;
+    else
+        g_song.pick_mode = (uint8_t)(song_rand() & 3u);
+    /* Varied harmonic pacing & repetition across generated songs (not all the time!) */
+    {
+        uint32_t fr = song_rand() % 20u;
+        if (style == STYLE_AMBIENT || style == STYLE_SOON_DUB) {
+            g_song.form_style = (fr < 9u) ? FORM_HYPNOTIC : (fr < 14u) ? FORM_TWO_CHORD : (fr < 17u) ? FORM_REPRISE : FORM_CLASSIC;
+        } else {
+            /* ~40% Classic, ~25% Hypnotic (longer holds), ~20% Reprise (return to main prog), ~15% Two-Chord vamp */
+            g_song.form_style = (fr < 8u) ? FORM_CLASSIC : (fr < 13u) ? FORM_HYPNOTIC : (fr < 17u) ? FORM_REPRISE : FORM_TWO_CHORD;
+        }
+    }
+    if (g_song.form_style == FORM_HYPNOTIC)
+        g_song.chord_bars = 2u;
+    else if (g_song.form_style == FORM_TWO_CHORD)
+        g_song.chord_bars = (song_rand() & 1u) ? 2u : 1u;
+    else
+        g_song.chord_bars = (style == STYLE_SOON_DUB || style == STYLE_AMBIENT || (song_rand() % 5u) == 0u) ? 2u : 1u;
+
+    /* Breathing & space variety: ambient/dreamy styles breathe often; driving styles mostly push */
+    {
+        uint32_t br = song_rand() % 20u;
+        if (style == STYLE_AMBIENT || style == STYLE_SOMETIMES) {
+            g_song.breath_mode = (br < 11u) ? BREATH_FLOATING : (br < 18u) ? BREATH_AIRY : BREATH_DRIVING;
+        } else if (style == STYLE_SOUVLAKI || style == STYLE_SOON_DUB) {
+            g_song.breath_mode = (br < 7u) ? BREATH_FLOATING : (br < 14u) ? BREATH_AIRY : BREATH_DRIVING;
+        } else {
+            /* Driving styles still occasionally get airy/floating contrast (~35%) */
+            g_song.breath_mode = (br < 13u) ? BREATH_DRIVING : (br < 17u) ? BREATH_AIRY : BREATH_FLOATING;
+        }
+        g_song.prev_chord_idx = 255u;
+    }
+
+    for (s = 0u; s < 16u; s++) {
+        g_song.strum_a[s] = 0; g_song.strum_b[s] = 0;
+        g_song.bass_mask[s] = 0;
+        g_song.drum_kick[s] = 0; g_song.drum_snare[s] = 0; g_song.drum_hat[s] = 0;
+    }
+
+    uint32_t groove_var = song_rand() & 1u;
+    switch (style) {
+        case STYLE_LOVELESS:
+            g_song.strum_a[0] = 3; g_song.strum_a[6] = 2; g_song.strum_a[8] = 1; g_song.strum_a[14] = 2;
+            g_song.strum_b[0] = 3; g_song.strum_b[3] = 2; g_song.strum_b[4] = 1; g_song.strum_b[6] = 2;
+            g_song.strum_b[8] = 3; g_song.strum_b[11] = 2; g_song.strum_b[12] = 1; g_song.strum_b[14] = 2;
+            for (s = 0u; s < 16u; s += 2u) g_song.bass_mask[s] = (s == 14u && groove_var) ? 3u : 1u;
+            g_song.drum_kick[0] = 118; g_song.drum_kick[6] = 88; g_song.drum_kick[8] = 108;
+            if (groove_var) g_song.drum_kick[10] = 86; else g_song.drum_kick[14] = 84;
+            g_song.drum_snare[4] = 118; g_song.drum_snare[12] = 122;
+            for (s = 0u; s < 16u; s += 2u) g_song.drum_hat[s] = (s == 0u) ? 205u : 78u;
+            break;
+
+        case STYLE_SOON_DUB:
+            g_song.strum_a[0] = 3; g_song.strum_a[10] = 2;
+            g_song.strum_b[0] = 3; g_song.strum_b[6] = 2; g_song.strum_b[10] = 1; g_song.strum_b[14] = 2;
+            g_song.bass_mask[0] = 1; g_song.bass_mask[3] = 2; g_song.bass_mask[6] = 1;
+            g_song.bass_mask[8] = 1; g_song.bass_mask[10] = 3; g_song.bass_mask[14] = 2;
+            g_song.drum_kick[0] = 122; g_song.drum_kick[7] = 88; g_song.drum_kick[10] = 112;
+            g_song.drum_snare[4] = 118; g_song.drum_snare[12] = 120;
+            for (s = 0u; s < 16u; s++) g_song.drum_hat[s] = (s & 1u) ? 62u : 94u;
+            break;
+
+        case STYLE_SOUVLAKI:
+            g_song.strum_a[0] = 3; g_song.strum_a[8] = 2;
+            g_song.strum_b[0] = 3; g_song.strum_b[6] = 2; g_song.strum_b[8] = 1; g_song.strum_b[14] = 2;
+            g_song.bass_mask[0] = 1; g_song.bass_mask[6] = 1; g_song.bass_mask[8] = 1; g_song.bass_mask[12] = 3;
+            g_song.drum_kick[0] = 110; g_song.drum_kick[10] = 96;
+            if (groove_var) g_song.drum_kick[6] = 74;
+            g_song.drum_snare[4] = 104; g_song.drum_snare[12] = 112;
+            for (s = 0u; s < 16u; s += 2u) g_song.drum_hat[s] = (s == 0u) ? 195u : 68u;
+            break;
+
+        case STYLE_NOWHERE:
+            g_song.strum_a[0] = 3; g_song.strum_a[4] = 2; g_song.strum_a[8] = 3; g_song.strum_a[12] = 2;
+            g_song.strum_b[0] = 3; g_song.strum_b[2] = 1; g_song.strum_b[4] = 2; g_song.strum_b[6] = 1;
+            g_song.strum_b[8] = 3; g_song.strum_b[10] = 2; g_song.strum_b[12] = 1; g_song.strum_b[14] = 2;
+            for (s = 0u; s < 16u; s += 2u) g_song.bass_mask[s] = (s == 12u) ? 3u : 1u;
+            g_song.drum_kick[0] = 120; g_song.drum_kick[8] = 114; g_song.drum_kick[10] = 90;
+            g_song.drum_snare[4] = 122; g_song.drum_snare[12] = 124;
+            for (s = 0u; s < 16u; s += 2u) g_song.drum_hat[s] = (s == 0u) ? 215u : 88u;
+            break;
+
+        case STYLE_SOMETIMES:
+            g_song.strum_a[0] = 3; g_song.strum_a[8] = 1;
+            g_song.strum_b[0] = 3; g_song.strum_b[8] = 1; g_song.strum_b[12] = 2;
+            g_song.bass_mask[0] = 1; g_song.bass_mask[4] = 1; g_song.bass_mask[8] = 1; g_song.bass_mask[12] = 1;
+            g_song.drum_kick[0] = 118; g_song.drum_kick[6] = 84; g_song.drum_kick[10] = 96;
+            g_song.drum_snare[8] = 116; /* dreamy half-time backbeat */
+            for (s = 0u; s < 16u; s += 4u) g_song.drum_hat[s] = (s == 0u) ? 188u : 68u;
+            break;
+
+        case STYLE_BLACKGAZE:
+            g_song.strum_a[0] = 3; g_song.strum_a[8] = 3;
+            g_song.strum_b[0] = 3; g_song.strum_b[4] = 1; g_song.strum_b[8] = 3; g_song.strum_b[12] = 1;
+            for (s = 0u; s < 16u; s += 2u) g_song.bass_mask[s] = 1u;
+            g_song.drum_kick[0] = 124; g_song.drum_kick[2] = 94; g_song.drum_kick[6] = 104;
+            g_song.drum_kick[8] = 124; g_song.drum_kick[10] = 94; g_song.drum_kick[14] = 100;
+            g_song.drum_snare[4] = 124; g_song.drum_snare[12] = 124;
+            for (s = 0u; s < 16u; s += 2u) g_song.drum_hat[s] = (s == 0u || s == 8u) ? 228u : 90u;
+            break;
+
+        case STYLE_AMBIENT:
+            g_song.strum_a[0] = 3;
+            g_song.strum_b[0] = 3; g_song.strum_b[8] = 2;
+            g_song.bass_mask[0] = 1;
+            g_song.drum_kick[0] = 72;
+            g_song.drum_snare[8] = 68;
+            g_song.drum_hat[0] = 155;
+            break;
+
+        default: /* STYLE_NUGAZE */
+            g_song.strum_a[0] = 3; g_song.strum_a[6] = 1; g_song.strum_a[8] = 3; g_song.strum_a[14] = 2;
+            g_song.strum_b[0] = 3; g_song.strum_b[3] = 2; g_song.strum_b[6] = 1;
+            g_song.strum_b[8] = 3; g_song.strum_b[11] = 2; g_song.strum_b[14] = 1;
+            for (s = 0u; s < 16u; s += 2u) g_song.bass_mask[s] = (s == 6u || s == 14u) ? 2u : 1u;
+            g_song.drum_kick[0] = 120; g_song.drum_kick[6] = 96; g_song.drum_kick[8] = 112; g_song.drum_kick[14] = 90;
+            g_song.drum_snare[4] = 120; g_song.drum_snare[12] = 122;
+            for (s = 0u; s < 16u; s += 2u) g_song.drum_hat[s] = (s == 0u) ? 205u : 82u;
+            break;
+    }
+
+    if (g_song.gen_mode == GEN_EUCLID) {
+        uint32_t hits = (style == STYLE_AMBIENT || style == STYLE_SOMETIMES) ? 5u : 7u;
+        uint32_t acc = 0u;
+        for (s = 0u; s < 16u; s++) {
+            acc += hits;
+            if (acc >= 16u) {
+                acc -= 16u;
+                g_song.strum_b[s] = (s == 0u) ? 3u : ((s & 1u) ? 2u : 1u);
+                g_song.strum_a[s] = (s == 0u || s == 8u || (s % 5u == 0u)) ? g_song.strum_b[s] : 0u;
+            } else {
+                g_song.strum_b[s] = 0u; g_song.strum_a[s] = 0u;
+            }
+        }
+        g_song.strum_a[0] = 3u; g_song.strum_b[0] = 3u;
+    } else if (g_song.gen_mode == GEN_DRIFT) {
+        for (s = 1u; s < 16u; s++) { g_song.strum_a[s] = 0u; g_song.strum_b[s] = (s == 8u) ? 2u : 0u; }
+        g_song.strum_a[0] = 3u; g_song.strum_b[0] = 3u;
+    }
+
+    /* Compose BOTH a 4-bar Verse A melody and a distinct 4-bar Wall/Chorus B melody! */
+    compose_4bar_melody(g_song.lead_a, style, g_song.gen_mode, 0);
+    compose_4bar_melody(g_song.lead_b, style, g_song.gen_mode, 1);
+
+    g_song.preset_song = 255u;
+    {
+        const gaze_chord_t *ch = &GAZE_PROGS[g_song.cur_prog_id].c[0];
+        uint32_t r_pc = ((uint32_t)root_key + (uint32_t)ch->root_off) % 12u;
+        g_song.active_chord_root = (uint8_t)r_pc;
+        format_chord_name(g_song.active_chord_name, r_pc, ch->tag);
+    }
+}
+
+/* Load one of the 8 handcrafted Preset Shoegaze Songs (0..7) with rich 4-bar Verse & Wall melodies! */
+static void song_apply_preset_song(uint8_t idx)
+{
+    uint32_t b, s;
+    const gaze_preset_song_t *ps = &GAZE_PRESET_SONGS[idx % GAZE_NSONGS];
+    g_song.preset_song = (uint8_t)(idx % GAZE_NSONGS);
+    g_custom_prog_on = 0u;
+    g_user_seq_mode = 0u;
+    g_song.prog_verse = ps->prog_verse;
+    g_song.prog_wall = ps->prog_wall;
+    g_song.prog_bridge = ps->prog_bridge;
+    g_song.pick_mode = ps->pick_mode;
+    g_song.chord_bars = ps->chord_bars ? ps->chord_bars : 1u;
+    /* Curated form variety across the 12 preset songs (some hypnotic holds, some reprise, some 2-chord vamp) */
+    {
+        static const uint8_t PS_FORM[12] = {
+            FORM_CLASSIC,   FORM_REPRISE,   FORM_HYPNOTIC, FORM_CLASSIC,
+            FORM_TWO_CHORD, FORM_HYPNOTIC,  FORM_REPRISE,  FORM_CLASSIC,
+            FORM_HYPNOTIC,  FORM_TWO_CHORD, FORM_REPRISE,  FORM_CLASSIC
+        };
+        static const uint8_t PS_BREATH[12] = {
+            BREATH_DRIVING,  BREATH_AIRY,     BREATH_FLOATING, BREATH_DRIVING,
+            BREATH_AIRY,     BREATH_FLOATING, BREATH_DRIVING,  BREATH_AIRY,
+            BREATH_FLOATING, BREATH_AIRY,     BREATH_DRIVING,  BREATH_FLOATING
+        };
+        g_song.form_style = PS_FORM[idx % 12u];
+        g_song.breath_mode = PS_BREATH[idx % 12u];
+        g_song.prev_chord_idx = 255u;
+        if (g_song.form_style == FORM_HYPNOTIC) g_song.chord_bars = 2u;
+    }
+    g_song.cur_prog_id = ps->prog_verse;
+    g_song.cycle = 0u;
+    g_song.arp_idx = 0u;
+    g_song.rng_state = ((uint32_t)(idx + 1u) * 2654435761u) ^ 19911104u;
+    g_song.turing_reg = 43690u;
+
+    for (s = 0u; s < 16u; s++) {
+        g_song.strum_b[s] = ps->strum[s];
+        /* Verse strum breathes slightly more than the full Wall chorus */
+        g_song.strum_a[s] = (s == 0u || s == 6u || s == 8u || s == 10u || s == 14u) ? ps->strum[s] : 0u;
+        if (!g_song.strum_a[0]) g_song.strum_a[0] = 3u;
+        g_song.bass_mask[s]  = ps->bass[s];
+        g_song.drum_kick[s]  = ps->kick[s];
+        g_song.drum_snare[s] = ps->snare[s];
+        g_song.drum_hat[s]   = ps->hat[s];
+    }
+
+    /* Expand the song's signature hook into a living 4-bar Call-Answer-Lift-Cadence Verse A
+     * and a soaring octave-lifted 4-bar Wall/Chorus B phrase! */
+    for (b = 0u; b < 4u; b++) {
+        for (s = 0u; s < 16u; s++) {
+            int8_t v = ps->lead[s];
+            int8_t va = v, vb = v;
+            if (b == 1u) {
+                /* Bar 2 Answer: warm gentle resolution shift */
+                if (v >= 0 && v < 4) va = (int8_t)((v + 2) % 3 + 1);
+                if (s >= 12u) va = LEAD_REST; /* breath before Bar 3 */
+            } else if (b == 2u) {
+                /* Bar 3 Lift: reach toward top extension */
+                if (v >= 0 && v < 4) { va = (v < 3) ? (int8_t)(v + 1) : 3; vb = (int8_t)(va + 4); }
+            } else if (b == 3u) {
+                /* Bar 4 Cadence: resolve gently and leave space before next bar 1 */
+                if (s >= 8u) { va = LEAD_REST; vb = (s >= 12u) ? LEAD_REST : v; }
+                else if (v >= 0 && v < 4) { va = 1; vb = 2; }
+            }
+            /* Wall B lifts opening downbeat and bar 2 answer for big chorus emotion */
+            if (b == 0u && s <= 4u && vb >= 0 && vb < 4) vb = (int8_t)(vb + 4);
+            if (b == 1u && vb >= 0 && vb < 4) vb = (int8_t)((vb + 1) % 3 + 1);
+            g_song.lead_a[b][s] = va;
+            g_song.lead_b[b][s] = vb;
+        }
+    }
+
+    {
+        const gaze_chord_t *ch = &GAZE_PROGS[g_song.cur_prog_id].c[0];
+        uint32_t r_pc = ((uint32_t)g_patch.root_key + (uint32_t)ch->root_off) % 12u;
+        g_song.active_chord_root = (uint8_t)r_pc;
+        format_chord_name(g_song.active_chord_name, r_pc, ch->tag);
+    }
+}
+
+/* Tessera-inspired EVOLVE: gently evolves 1 melodic nuance every 4 bars */
+static void song_evolve_step(void)
+{
+    uint32_t r = song_rand();
+    uint32_t b = (r >> 5) & 3u;
+    uint32_t idx = (r >> 1) & 15u;
+    if (g_song.gen_mode == GEN_TURING)
+        g_song.turing_reg ^= (uint16_t)(1u << idx);
+    if (idx > 0u && idx < 12u) {
+        int8_t cur = g_song.lead_a[b][idx];
+        if (cur >= 0 && cur < 4)
+            g_song.lead_a[b][idx] = (int8_t)((cur % 3) + 1);
+        else if (cur == LEAD_REST && (r & 3u) == 0u)
+            g_song.lead_a[b][idx] = (int8_t)(1 + (r % 3u));
+    }
+}
+
+/* Evolve song into a fresh musical movement when a 24-bar cycle completes (EVOLVE: ON) */
+static void song_evolve_cycle(void)
+{
+    uint32_t r = song_rand();
+    uint32_t b, s;
+    int has_user_lead = 0;
+
+    if (g_user_seq_mode || g_custom_prog_on) return;
+
+    /* Preserve any user live-recorded melody notes (>= 24) */
+    for (b = 0u; b < 4u; b++)
+        for (s = 0u; s < 16u; s++)
+            if (g_song.lead_a[b][s] >= 24 || g_song.lead_b[b][s] >= 24) has_user_lead = 1;
+
+    /* 1) Immediate harmonic development right from Bar 0 of the new cycle! */
+    if ((r % 3u) == 0u && g_patch.style != STYLE_AMBIENT) {
+        /* Sunlit Major movement lift */
+        uint32_t maj = 16u + (r & 3u);
+        if (maj == g_song.prog_verse) maj = 16u + ((maj + 1u) & 3u);
+        g_song.prog_verse  = (uint8_t)maj;
+        g_song.prog_wall   = (uint8_t)(16u + ((maj + 1u + ((r >> 2) & 1u)) & 3u));
+        g_song.prog_bridge = (uint8_t)((g_song.prog_bridge + 3u) % GAZE_NPROGS);
+    } else {
+        g_song.prog_verse  = (uint8_t)((g_song.prog_verse + 1u + (r % 4u)) % GAZE_NPROGS);
+        g_song.prog_wall   = (uint8_t)((g_song.prog_verse + 2u + ((r >> 3) % 5u)) % GAZE_NPROGS);
+        g_song.prog_bridge = (uint8_t)((g_song.prog_wall  + 3u + ((r >> 6) % 4u)) % GAZE_NPROGS);
+    }
+    g_song.cur_prog_id = g_song.prog_verse;
+
+    /* 2) Develop guitar texture, harmonic pacing & breathing space across movements */
+    g_song.pick_mode   = (uint8_t)((g_song.pick_mode + 1u + (r & 1u)) & 3u);
+    g_song.form_style  = (uint8_t)((g_song.form_style + 1u + ((r >> 2) & 1u)) & 3u);
+    g_song.breath_mode = (uint8_t)((g_song.breath_mode + 1u) % 3u);
+    g_song.chord_bars  = (g_song.form_style == FORM_HYPNOTIC || ((r >> 6) & 3u) == 0u) ? 2u : 1u;
+
+    /* 3) Compose fresh counter-lead melodies for BOTH Verse A and Wall B (unless user recorded lead) */
+    if (!has_user_lead) {
+        compose_4bar_melody(g_song.lead_a, g_patch.style, g_song.gen_mode, 0);
+        compose_4bar_melody(g_song.lead_b, g_patch.style, g_song.gen_mode, 1);
+    }
+
+    /* 4) Evolve guitar strum & drum accent pocket so the new movement feels alive immediately */
+    for (s = 2u; s < 16u; s += 2u) {
+        if (((r >> (s >> 1)) & 1u) != 0u)
+            g_song.strum_a[s] = g_song.strum_a[s] ? 0u : ((s == 8u) ? 3u : 1u);
+    }
+    g_song.drum_kick[6]  = (r & 1u) ? 92u : 0u;
+    g_song.drum_kick[10] = (r & 2u) ? 98u : 0u;
+    g_song.drum_kick[14] = (r & 4u) ? 84u : 0u;
+    g_song.prev_chord_idx = 255u;
+}
+
+static void song_start(void)
+{
+    if (!g_user_seq_mode) {
+        if (g_song.preset_song < GAZE_NSONGS)
+            song_apply_preset_song(g_song.preset_song);
+        else
+            song_compose(g_patch.style, g_patch.seed, g_patch.root_key);
+    }
+    g_song.bar = 0;
+    g_song.step = 15;
+    g_song.section = SEC_INTRO;
+    g_user_seq_pos = 0u;
+    g_user_seq_last_note = 0u;
+    g_seq_chain_pos = 0u;
+    g_seq_queued = 255u;
+    if (g_user_seq_mode && g_seq_play_mode == SEQ_MODE_CHAIN && g_seq_chain_len > 0u) {
+        gaze_seq_apply_slot_now(g_seq_chain[0]);
+    } else if (g_user_seq_mode && g_seq_play_mode == SEQ_MODE_SECTIONS && g_seq_sec_map[SEC_INTRO] < GAZE_NSEQ_SLOTS) {
+        if (g_seq_slots[g_seq_sec_map[SEC_INTRO]].len > 0u)
+            gaze_seq_apply_slot_now(g_seq_sec_map[SEC_INTRO]);
+    }
+    g_song.samp_acc = 999999u;
+    g_song.playing = 1u;
+}
+
+static void song_stop(void)
+{
+    g_song.playing = 0u;
+    g_section_fuzz_boost = 0;
+    g_section_wash_boost = 0;
+    g_section_cab_boost  = 0;
+    g_section_wall_scale = 100;
+    gaze_release_song_voices();
+}
+
+static void song_mutate(void)
+{
+    uint32_t r = song_rand();
+    uint8_t ns = (uint8_t)(((g_patch.seed + 13u + (r & 15u)) % 99u) + 1u);
+    /* Pick a different shoegaze style world (0..7) so Generate New Song explores every style! */
+    uint8_t next_style = (uint8_t)((g_patch.style + 1u + ((r >> 4) % 7u)) % 8u);
+    g_patch = GAZE_PRESETS[next_style];
+    g_patch.seed = ns;
+    g_song.preset_song = 255u;
+    /* Vary key, lead instrument, register & percussion character for rich generative variety */
+    static const uint8_t KEYS[8] = {4, 2, 7, 9, 5, 0, 11, 6};
+    g_patch.root_key = KEYS[(ns + next_style) & 7u];
+    /* Feature all 8 human shoegaze vocal leads across generated songs */
+    static const uint8_t GEN_VOICES[8] = {
+        LEAD_VOX, LEAD_FLUTE, LEAD_EBOW, LEAD_BELL,
+        LEAD_REED, LEAD_CELLO, LEAD_FUZZG, LEAD_GLIDE
+    };
+    g_patch.lead_voice = GEN_VOICES[(ns + next_style + ((r >> 10) & 7u)) & 7u];
+    g_patch.lead_oct = (g_patch.lead_voice == LEAD_CELLO) ? 0u
+                     : (g_patch.lead_voice == LEAD_BELL) ? 2u
+                     : (uint8_t)(1u + ((r >> 8) & 1u)); /* Mid (0) or High (+1) vocal register */
+    if (g_patch.lead < 78u) g_patch.lead = 78u;
+    if (g_patch.chorus < 64u) g_patch.chorus = 64u;
+    g_patch.drum_kit = (uint8_t)((r >> 12) % DKIT_NMODES);
+    g_song.gen_mode = (uint8_t)((g_song.gen_mode + 1u + ((r >> 16) % (GEN_NMODES - 1u))) % GEN_NMODES);
+    song_compose(g_patch.style, g_patch.seed, g_patch.root_key);
+}
+
+/* Trigger a guitar-strummed or arpeggiated shoegaze chord in true open-tuned register (E3..E5)! */
+static void song_strum_chord(const gaze_chord_t *ch, uint32_t root_key, uint8_t strum_type, uint8_t section, uint8_t density, uint8_t st)
+{
+    uint32_t airy_reg = (g_patch.style == STYLE_AMBIENT || g_patch.style == STYLE_SOUVLAKI) ? 1u : 0u;
+    uint32_t base_note = (airy_reg ? 52u : 48u) + ((root_key + (uint32_t)ch->root_off + 8u) % 12u);
+    if (base_note > (airy_reg ? 60u : 57u)) base_note -= 12u;
+    uint32_t quiet_song = (g_patch.style == STYLE_AMBIENT || g_patch.style == STYLE_SOUVLAKI || g_patch.style == STYLE_SOMETIMES || section == SEC_HAZE) ? 1u : 0u;
+    uint16_t stagger = quiet_song ? (uint16_t)(110u + (uint16_t)g_patch.strum * 4u)
+                                  : (uint16_t)(22u + (uint16_t)(g_patch.strum >> 2)); /* <1 ms unified chord hit! */
+    uint32_t k, vel_base = (strum_type == 3u) ? 110u : (strum_type == 1u) ? 92u : 78u;
+    if (section == SEC_INTRO) vel_base = (vel_base * 78u) / 100u;
+    if (section == SEC_WALL)  vel_base = (vel_base * 110u) / 100u;
+    if (vel_base > 124u) vel_base = 124u;
+
+    /* Gentle strum-coupled Jazzmaster arm dip that returns cleanly in tune with bass & lead */
+    if (g_patch.glide >= 25u) {
+        if (strum_type == 2u) g_ks_arm_tgt = (int32_t)g_patch.glide * 4;
+        else                  g_ks_arm_tgt = -((int32_t)g_patch.glide * 14);
+    }
+
+    uint8_t pm = g_song.pick_mode;
+    if (quiet_song && pm == PICK_ARP_UP && section != SEC_WALL && st != 0u) {
+        /* Glistening 12-string / dream-pop picking on quieter songs only */
+        uint32_t idx = g_song.arp_idx & 3u;
+        g_song.arp_idx = (uint8_t)((g_song.arp_idx + 1u) & 3u);
+        uint32_t n = base_note + (uint32_t)ch->iv[idx];
+        if (n > 86u) n -= 12u;
+        g_song.active_chord_notes[idx] = (uint8_t)n;
+        gaze_note_on(n, vel_base, 0u, 1u);
+        /* Add a quiet high shimmer pair on off-beats */
+        uint32_t idx2 = (idx + 2u) & 3u;
+        uint32_t n2 = base_note + (uint32_t)ch->iv[idx2];
+        if (n2 > 86u) n2 -= 12u;
+        gaze_note_on(n2, (vel_base * 72u) / 100u, (uint16_t)(stagger >> 1), 1u);
+    } else if (pm == PICK_POWER && section == SEC_VERSE && st != 0u) {
+        /* Tight driving root-5th-octave chord pulse in Verse -> opens to full 9th wall on Chorus! */
+        static const uint8_t P_IDX[3] = {0u, 1u, 3u};
+        for (k = 0u; k < 3u; k++) {
+            uint32_t idx = P_IDX[k];
+            uint32_t n = base_note + (uint32_t)ch->iv[idx];
+            if (n > 84u) n -= 12u;
+            g_song.active_chord_notes[idx] = (uint8_t)n;
+            gaze_note_on(n, vel_base - k * 3u, (uint16_t)(k * (stagger >> 1)), 1u);
+        }
+    } else {
+        /* Full 4-note unified shoegaze electric chord (wider spread only on quieter PICK_DRIFT songs) */
+        if (quiet_song && pm == PICK_DRIFT) stagger = (uint16_t)(stagger + 220u);
+        for (k = 0u; k < 4u; k++) {
+            uint32_t idx = (strum_type == 2u) ? (3u - k) : k;
+            uint32_t n = base_note + (uint32_t)ch->iv[idx];
+            if (section == SEC_WALL && idx == 3u && n < 78u && density > 50u) n += 12u;
+            if (n > 86u) n -= 12u;
+            g_song.active_chord_notes[idx] = (uint8_t)n;
+            gaze_note_on(n, vel_base - k * 3u, (uint16_t)(k * stagger), 1u);
+        }
+    }
+    g_song.active_chord_root = (uint8_t)(base_note % 12u);
+    format_chord_name(g_song.active_chord_name, base_note % 12u, ch->tag);
+}
+
+/* Sample-accurate generative & preset song tick */
+static void song_audio_tick(uint32_t n_frames)
+{
+    if (!g_song.playing) return;
+
+    uint32_t bpm = g_patch.bpm < 60u ? 60u : (g_patch.bpm > 170u ? 170u : g_patch.bpm);
+    uint32_t base_step = 661500u / bpm;
+    int32_t swing_off = (int32_t)((base_step * (uint32_t)g_patch.swing) / 420u);
+    uint32_t cur_len = (g_song.step & 1u) ? (base_step - (uint32_t)swing_off) : (base_step + (uint32_t)swing_off);
+    if (cur_len < 1200u) cur_len = 1200u;
+
+    g_song.samp_acc += n_frames;
+    if (g_song.samp_acc < cur_len) {
+        if (g_song.beat_flash) g_song.beat_flash--;
+        return;
+    }
+    g_song.samp_acc -= cur_len;
+    if (g_song.samp_acc > cur_len) g_song.samp_acc = 0u;
+
+    uint8_t st = (uint8_t)((g_song.step + 1u) & 15u);
+    g_song.step = st;
+    uint8_t held_chord_bar = 0u;
+    if (st == 0u) {
+        uint8_t old_ch = g_song.chord_idx;
+        uint8_t old_pr = g_song.cur_prog_id;
+        g_song.bar = (uint8_t)((g_song.bar + 1u) % 24u);
+        if (g_song.bar == 0u) {
+            g_song.cycle++;
+            if (g_song.evolve_on)
+                song_evolve_cycle();
+        }
+        if (g_song.evolve_on && (g_song.bar & 3u) == 0u && g_song.bar > 0u)
+            song_evolve_step();
+        if (g_song.scene == 1u)      g_song.section = SEC_VERSE;
+        else if (g_song.scene == 2u) g_song.section = SEC_WALL;
+        else if (g_song.scene == 3u) g_song.section = SEC_HAZE;
+        else if (g_song.bar < 4u)    g_song.section = (g_song.cycle > 0u && g_song.evolve_on) ? SEC_VERSE : SEC_INTRO;
+        else if (g_song.bar < 12u)   g_song.section = SEC_VERSE;
+        else if (g_song.bar < 20u)   g_song.section = SEC_WALL;
+        else                         g_song.section = SEC_HAZE;
+
+        if (g_custom_prog_on) {
+            /* User's custom 4-bar chord loop always steps cleanly bar-by-bar */
+            g_song.chord_idx = (uint8_t)(g_song.bar & 3u);
+            g_song.cur_prog_id = g_song.prog_verse;
+        } else {
+            uint8_t fs = g_song.form_style;
+            uint8_t cb = 1u;
+            if (fs == FORM_HYPNOTIC) {
+                /* Longer passages on same chords: 4-bar drone in Intro/Haze, 2-bar holds in Verse & Wall */
+                cb = (g_song.section == SEC_INTRO || g_song.section == SEC_HAZE) ? 4u : 2u;
+            } else if (g_song.chord_bars == 2u && g_song.section != SEC_WALL) {
+                cb = 2u;
+            }
+            if (fs == FORM_TWO_CHORD && g_song.section != SEC_WALL) {
+                /* Hypnotic 2-chord pendulum (A-B-A-B or A-A-B-B) before opening up in WALL */
+                g_song.chord_idx = (uint8_t)((g_song.bar / cb) & 1u);
+            } else {
+                g_song.chord_idx = (uint8_t)((g_song.bar / cb) & 3u);
+            }
+
+            if (fs == FORM_REPRISE) {
+                /* Return to main progression across Intro/Verse/Wall; brief Haze departure then home */
+                g_song.cur_prog_id = (g_song.section == SEC_HAZE) ? g_song.prog_bridge : g_song.prog_verse;
+            } else {
+                /* Classic/Hypnotic/Two-Chord: keep Wall consistent on Reprise/Hypnotic, slight shift on Classic odd cycles */
+                uint8_t wall_p = (fs == FORM_CLASSIC && (g_song.cycle & 1u))
+                               ? (uint8_t)((g_song.prog_wall + 2u) % GAZE_NPROGS)
+                               : g_song.prog_wall;
+                if (g_song.section == SEC_WALL)      g_song.cur_prog_id = wall_p;
+                else if (g_song.section == SEC_HAZE) g_song.cur_prog_id = (fs == FORM_TWO_CHORD) ? g_song.prog_verse : g_song.prog_bridge;
+                else                                 g_song.cur_prog_id = g_song.prog_verse;
+            }
+        }
+        if (g_song.prev_chord_idx != 255u && g_song.chord_idx == old_ch && g_song.cur_prog_id == old_pr)
+            held_chord_bar = 1u;
+        g_song.prev_chord_idx = g_song.chord_idx;
+    }
+
+    if ((st & 3u) == 0u) g_song.beat_flash = 14u;
+
+    /* User Sequence Composer Playback: Single Slot (with Live Queue), Song Chain, or 4-Section Map! */
+    if (g_user_seq_mode) {
+        /* In 4-Section Map mode, switch to the section's mapped slot on section boundary (bar downbeat) */
+        if (g_seq_play_mode == SEQ_MODE_SECTIONS && st == 0u) {
+            uint8_t ms = g_seq_sec_map[g_song.section & 3u];
+            if (ms < GAZE_NSEQ_SLOTS && ms != g_seq_slot_idx && g_seq_slots[ms].len > 0u) {
+                gaze_seq_apply_slot_now(ms);
+            }
+        }
+        uint8_t step_mask = g_seq_rate_div ? 3u : 1u;
+        if ((st & step_mask) == 0u && g_rec_len > 0u) {
+            uint8_t pos = g_user_seq_pos % g_rec_len;
+            uint32_t b = (pos >> 3) & 3u;
+            uint32_t s = (pos & 7u) << 1;
+            int8_t cell = g_song.lead_a[b][s];
+            if (cell == LEAD_HOLD) {
+                /* Tie / Sustain: keep previous note sounding smoothly! */
+            } else if (cell >= 24) {
+                if (!g_seq_backing && g_user_seq_last_note) {
+                    gaze_note_off(g_user_seq_last_note, 1u);
+                    g_user_seq_last_note = 0u;
+                }
+                uint32_t ln = (uint32_t)cell;
+                if (!g_seq_backing) {
+                    gaze_note_on(ln, 112u, 0u, 1u);
+                    g_user_seq_last_note = (uint8_t)ln;
+                }
+                g_lead.note = (uint8_t)ln;
+                g_lead.target_inc = midi_to_inc(ln);
+                g_lead.vel = (g_song.section == SEC_WALL) ? 118u : 106u;
+                g_lead.gate = 1u;
+                g_lead.trig = 1u;
+            } else {
+                if (!g_seq_backing && g_user_seq_last_note) {
+                    gaze_note_off(g_user_seq_last_note, 1u);
+                    g_user_seq_last_note = 0u;
+                }
+                g_lead.gate = 0u;
+            }
+            /* Advance cursor; at end of slot, handle Live Queue or Song Chain advancement! */
+            if (pos + 1u >= g_rec_len) {
+                if (g_seq_play_mode == SEQ_MODE_CHAIN && g_seq_chain_len > 0u) {
+                    g_seq_chain_pos = (uint8_t)((g_seq_chain_pos + 1u) % g_seq_chain_len);
+                    uint8_t nxt = g_seq_chain[g_seq_chain_pos] & 7u;
+                    if (g_seq_slots[nxt].len > 0u) gaze_seq_apply_slot_now(nxt);
+                    else g_user_seq_pos = 0u;
+                } else if (g_seq_play_mode == SEQ_MODE_SLOT && g_seq_queued < GAZE_NSEQ_SLOTS) {
+                    uint8_t nxt = g_seq_queued;
+                    g_seq_queued = 255u;
+                    gaze_seq_apply_slot_now(nxt);
+                } else {
+                    g_user_seq_pos = 0u;
+                }
+            } else {
+                g_user_seq_pos = (uint8_t)(pos + 1u);
+            }
+        }
+        /* Solo mode returns immediately; +Backing Band continues below for chords/bass/drums! */
+        if (!g_seq_backing) return;
+    }
+
+    /* Real dynamic section contrast:
+     * INTRO swells filter open bar by bar (0->3) -> VERSE settles into pocket ->
+     * WALL explodes brighter & fuzzier -> HAZE floats in dream wash! */
+    uint8_t sec = g_song.section;
+    uint8_t bar_in_4 = g_song.bar & 3u;
+    uint8_t bm_mode = g_song.breath_mode;
+    switch (sec) {
+        case SEC_INTRO:
+            g_section_fuzz_boost = -22 + (int32_t)bar_in_4 * 5;
+            g_section_cab_boost  = -18 + (int32_t)bar_in_4 * 6;
+            g_section_wash_boost =  12;
+            g_section_wall_scale =  76 + (int32_t)bar_in_4 * 6;
+            break;
+        case SEC_VERSE:
+            g_section_fuzz_boost =  -2;
+            g_section_cab_boost  =   0;
+            g_section_wash_boost =   0;
+            g_section_wall_scale =  94;
+            break;
+        case SEC_WALL:
+            g_section_fuzz_boost =  16;
+            g_section_cab_boost  =  12;
+            g_section_wash_boost =  12;
+            g_section_wall_scale = 108;
+            break;
+        default: /* SEC_HAZE */
+            g_section_fuzz_boost = -14;
+            g_section_cab_boost  =  -8;
+            g_section_wash_boost =  20;
+            g_section_wall_scale =  86;
+            break;
+    }
+
+    const gaze_chord_t *ch = song_get_chord(g_song.chord_idx);
+    uint8_t dens = g_patch.density;
+
+    /* 1) Guitar / Glide Wall Strumming OR Live Arpeggiator / Blackgaze Tremolo Picking */
+    if (g_patch.arp_mode != ARP_OFF) {
+        uint8_t am = g_patch.arp_mode % ARP_NMODES;
+        uint32_t base_note = 52u + ((g_patch.root_key + (uint32_t)ch->root_off + 8u) % 12u);
+        if (base_note > 60u) base_note -= 12u;
+        if (st == 0u) {
+            /* Anchor bar downbeat with full chord name + root/5th foundation */
+            g_song.active_chord_root = (uint8_t)(base_note % 12u);
+            format_chord_name(g_song.active_chord_name, base_note % 12u, ch->tag);
+        }
+        if (am == ARP_TREMOLO) {
+            /* Driving 16th-note shoegaze/blackgaze tremolo picking across chord voicings */
+            if (st == 0u || st == 8u) {
+                song_strum_chord(ch, g_patch.root_key, 3u, sec, dens, st);
+            } else if ((st & 1u) == 0u || sec == SEC_WALL) {
+                uint32_t idx = (st & 2u) ? 3u : 1u;
+                uint32_t n = base_note + (uint32_t)ch->iv[idx];
+                if (sec == SEC_WALL && n < 76u) n += 12u;
+                if (n > 86u) n -= 12u;
+                gaze_note_on(n, (sec == SEC_WALL) ? 98u : 82u, 0u, 1u);
+            }
+        } else if ((st & 1u) == 0u || sec == SEC_WALL) {
+            /* ARP_UP / ARP_DOWN / ARP_DRIFT melodic shoegaze guitar arpeggio */
+            uint32_t idx;
+            if (am == ARP_UP)        idx = (g_song.arp_idx++) & 3u;
+            else if (am == ARP_DOWN) idx = (3u - ((g_song.arp_idx++) & 3u)) & 3u;
+            else                     idx = ((g_song.arp_idx += 1u) ^ (g_song.bar + st)) & 3u;
+            uint32_t n = base_note + (uint32_t)ch->iv[idx];
+            if (am == ARP_DRIFT && (st & 4u) && n < 74u) n += 12u;
+            if (n > 86u) n -= 12u;
+            g_song.active_chord_notes[idx] = (uint8_t)n;
+            gaze_note_on(n, (st == 0u) ? 108u : 90u, 0u, 1u);
+        }
+    } else {
+        uint8_t sm = (sec == SEC_WALL) ? g_song.strum_b[st] : g_song.strum_a[st];
+        if (sm) {
+            int do_strum = 0;
+            if (st == 0u) do_strum = 1;
+            else if (sec == SEC_INTRO && bar_in_4 >= 2u && st == 8u) do_strum = 1;
+            else if (sec == SEC_HAZE && st == 8u && dens > 55u) do_strum = 1;
+            else if (sec == SEC_VERSE || sec == SEC_WALL) {
+                if (sm == 3u) do_strum = 1;
+                else if (sm == 1u && dens >= 35u) do_strum = 1;
+                else if (sm == 2u && dens >= 58u) do_strum = 1;
+            }
+            /* Breathing modes: let chord blooms ring out without choking the tail! */
+            if (bm_mode == BREATH_FLOATING) {
+                /* On held-chord bars in Intro/Haze/Verse, let the previous bar's chord keep ringing! */
+                if (sec != SEC_WALL && held_chord_bar && st == 0u) do_strum = 0;
+                /* In Intro & Haze, only strum beat 1 so reverb/hall wash floats freely */
+                if ((sec == SEC_INTRO || sec == SEC_HAZE) && st > 0u) do_strum = 0;
+                /* In Verse, let beats 3-4 breathe open */
+                if (sec == SEC_VERSE && st >= 10u) do_strum = 0;
+            } else if (bm_mode == BREATH_AIRY) {
+                /* In Intro & Haze, single unhurried downbeat strum */
+                if ((sec == SEC_INTRO || sec == SEC_HAZE) && st > 0u) do_strum = 0;
+                /* In Verse, leave beat 4 open so the reverb blooms before the next chord */
+                if (sec == SEC_VERSE && st >= 12u) do_strum = 0;
+            }
+            if (do_strum) song_strum_chord(ch, g_patch.root_key, sm, sec, dens, st);
+        }
+    }
+
+    /* 2) Motorik / Baggy Bass with Bar-4 Passing-Note Turnaround! */
+    uint8_t bm = g_song.bass_mask[st];
+    int bass_rest = (bm_mode == BREATH_FLOATING && (sec == SEC_HAZE || (sec == SEC_INTRO && bar_in_4 < 2u)))
+                 || (bm_mode == BREATH_AIRY && sec == SEC_HAZE && bar_in_4 < 2u)
+                 || (bm_mode == BREATH_FLOATING && g_song.bar == 11u && st >= 8u); /* pre-Wall breath */
+    if (!bass_rest && bm && (sec != SEC_INTRO || (bar_in_4 >= 2u && (st == 0u || st == 8u))) && (sec != SEC_HAZE || st == 0u)) {
+        if (st == 0u || dens >= 30u) {
+            uint32_t bn = 38u + ((g_patch.root_key + (uint32_t)ch->root_off + 10u) % 12u); /* D2..C#3 */
+            if (bm == 2u) bn += 12u;
+            else if (bm == 3u) bn += 7u;
+            /* Musical passing-note walk on Bar 4 steps 14-15 leading into next Bar 1! */
+            if (bar_in_4 == 3u && st >= 14u) bn += 2u;
+            g_bass.note = (uint8_t)bn;
+            g_bass.inc = midi_to_inc(bn);
+            g_bass.vel = (st == 0u) ? 112u : 90u;
+            g_bass.gate = 1u;
+            g_bass.trig = 1u;
+        }
+    } else if (st == 15u || bass_rest) {
+        g_bass.gate = 0u;
+    }
+
+    /* 3) 4-Bar Phrased Counter-Lead Melody (100% instrumental Intro/Haze, sung Verse/Chorus!) */
+    int inst_only = (sec == SEC_INTRO || sec == SEC_HAZE);
+    int pre_wall_breath = (g_song.bar == 11u && st >= 8u);
+    int lead_rest = inst_only || pre_wall_breath
+                 || (bm_mode == BREATH_FLOATING && ((sec == SEC_VERSE && g_song.bar < 6u) || (sec != SEC_WALL && bar_in_4 >= 2u)));
+    /* Drive vocal formant openness from active section (closed oo/oh in Verse, open ah/oh in Chorus/Wall) */
+    g_lead.vowel_tgt = (sec == SEC_WALL) ? ((bar_in_4 == 3u) ? 1u : 2u)
+                     : (bar_in_4 >= 2u) ? 1u : 0u;
+    if (g_live_lead_mode || g_user_seq_mode) {
+        /* Player performs live or user sequence drives g_lead over the backing band */
+    } else {
+        int8_t cell = (sec == SEC_WALL) ? g_song.lead_b[bar_in_4][st] : g_song.lead_a[bar_in_4][st];
+        if (cell >= 24) {
+            /* User live-recorded melody note (exact MIDI note 24..108 — never muted by breath rests!) */
+            uint32_t ln = (uint32_t)cell;
+            g_lead.note = (uint8_t)ln;
+            g_lead.target_inc = midi_to_inc(ln);
+            g_lead.vel = (sec == SEC_WALL) ? 118u : 104u;
+            g_lead.gate = 1u;
+            g_lead.trig = 1u;
+        } else if (g_rec_armed) {
+            /* While REC is armed, mute the old auto-generated melody so you only hear backing + your notes */
+            if (cell != LEAD_HOLD) g_lead.gate = 0u;
+        } else if (lead_rest) {
+            g_lead.gate = 0u;
+        } else if (cell == LEAD_HOLD) {
+            /* Keep singing current note cleanly */
+        } else if (cell >= 0) {
+            /* Base register driven by g_patch.lead_oct: 0=Low (-1 Oct), 1=Mid (0), 2=High (+1 Oct) */
+            uint32_t oct_base = (g_patch.lead_oct == 0u) ? 46u : (g_patch.lead_oct == 2u) ? 62u : 53u;
+            uint32_t base_l = oct_base + ((g_patch.root_key + (uint32_t)ch->root_off + 8u) % 12u);
+            uint32_t max_l  = (g_patch.lead_oct == 0u) ? 65u : (g_patch.lead_oct == 2u) ? 81u : 72u;
+            uint32_t tone_idx = (uint32_t)(cell & 3);
+            uint32_t ln = base_l + (uint32_t)ch->iv[tone_idx];
+            if (cell >= 4 && g_patch.lead_oct == 2u) ln += 12u; /* soaring octave lift on High (+1) only */
+            while (ln > max_l) ln -= 12u;
+            g_lead.note = (uint8_t)ln;
+            g_lead.target_inc = midi_to_inc(ln);
+            g_lead.vel = (sec == SEC_WALL) ? 116u : 94u;
+            g_lead.gate = 1u;
+            g_lead.trig = 1u;
+        } else {
+            g_lead.gate = 0u;
+        }
+    }
+
+    /* 4) Shoegaze Drums & Atmospheric Percussion (Shoegaze Kit / Tape Loop / Tamb+Shaker / Submerged) */
+    int drum_hush = (bm_mode == BREATH_FLOATING && (sec == SEC_INTRO || sec == SEC_HAZE || (g_song.bar == 11u && st >= 4u)))
+                 || (bm_mode == BREATH_AIRY && sec == SEC_INTRO && bar_in_4 < 2u);
+    if (g_patch.drums > 0u && !drum_hush) {
+        uint8_t dk = g_song.drum_kick[st];
+        uint8_t ds = g_song.drum_snare[st];
+        uint8_t dh = g_song.drum_hat[st];
+        uint8_t dkit = g_patch.drum_kit % DKIT_NMODES;
+
+        /* Hypnotic tambourine & brushed shaker shimmer */
+        if (dkit == DKIT_TAMB) {
+            /* Percussion-only haze: soft 16th brushed pulse + accented tambourine on beats 2 & 4,
+             * plus a gentle low distant heartbeat on beat 1 (no conventional rock snare/fills!) */
+            if (st == 0u && dk) g_drums.kick_trig = (uint8_t)(dk >> 1);
+            if (st == 4u || st == 12u) g_drums.tamb_trig = (sec == SEC_WALL) ? 118u : 96u;
+            else if ((st & 1u) == 0u)  g_drums.tamb_trig = (sec == SEC_INTRO) ? 46u : 68u;
+            else if (sec == SEC_WALL)  g_drums.tamb_trig = 44u;
+            if (st == 0u && bar_in_4 == 0u && g_song.bar >= 4u) g_drums.hat_trig = 185u; /* soft wash swell */
+        } else {
+            int dkit_drive = (dkit == DKIT_STD || dkit == DKIT_ROOM);
+            if ((dkit == DKIT_TAPE || dkit == DKIT_BRUSH) && (sec == SEC_VERSE || sec == SEC_WALL)) {
+                /* 1991 sampled-loop & bronze wash tambourine riding inside the wash */
+                if (st == 4u || st == 12u) g_drums.tamb_trig = 94u;
+                else if ((st & 1u) == 0u)  g_drums.tamb_trig = 52u;
+            } else if (dkit_drive && sec == SEC_WALL && (st == 4u || st == 12u)) {
+                g_drums.tamb_trig = 72u;
+            }
+
+            if (sec == SEC_INTRO) {
+                if (dkit_drive && g_patch.style != STYLE_AMBIENT && bm_mode == BREATH_DRIVING) {
+                    if (bar_in_4 >= 1u && (st == 0u || st == 8u)) g_drums.kick_trig = dk ? dk : 92u;
+                    if (bar_in_4 >= 2u && (st == 4u || st == 12u)) g_drums.snare_trig = ds ? (uint8_t)(ds * 3u / 4u) : 84u;
+                    if ((st & 1u) == 0u) g_drums.hat_trig = (st == 0u || st == 8u) ? 94u : 68u;
+                } else {
+                    if (bar_in_4 >= 2u && st == 0u && dk) g_drums.kick_trig = (uint8_t)(dk * 2u / 3u);
+                    if (bar_in_4 >= 1u && dh && dh < 128u && (st & 3u) == 0u) g_drums.hat_trig = (uint8_t)(dh * 2u / 3u);
+                }
+                if (bm_mode == BREATH_DRIVING && bar_in_4 == 3u && (st == 12u || st == 14u || st == 15u))
+                    g_drums.snare_trig = (st == 12u) ? 88u : (st == 14u) ? 102u : 116u;
+            } else if (sec == SEC_HAZE) {
+                if (st == 0u && g_song.bar == 20u) g_drums.hat_trig = 220u;
+                if (st == 0u && dk) g_drums.kick_trig = (uint8_t)(dk * 2u / 3u);
+                if (bm_mode == BREATH_DRIVING && bar_in_4 == 3u && (st == 14u || st == 15u))
+                    g_drums.snare_trig = (st == 14u) ? 86u : 108u;
+            } else {
+                if (dk) g_drums.kick_trig = (dkit_drive && sec == SEC_WALL) ? (uint8_t)(dk > 115u ? 127u : dk + 12u) : dk;
+                else if (dkit_drive && bm_mode == BREATH_DRIVING && g_patch.style != STYLE_AMBIENT && ((sec == SEC_WALL && (st == 6u || st == 10u || st == 14u)) || ((bar_in_4 == 1u || bar_in_4 == 3u) && st == 14u)))
+                    g_drums.kick_trig = (sec == SEC_WALL) ? 96u : 82u;
+                else if ((bar_in_4 == 1u || bar_in_4 == 3u) && st == 14u && dens > 60u && bm_mode == BREATH_DRIVING)
+                    g_drums.kick_trig = 72u;
+                if (ds) g_drums.snare_trig = (sec == SEC_WALL) ? (uint8_t)(ds > 107u ? 127u : ds + 20u) : ds;
+                else if (dkit_drive && g_patch.style != STYLE_AMBIENT && (st == 4u || st == 12u))
+                    g_drums.snare_trig = (sec == SEC_WALL) ? 118u : 102u;
+                else if ((bar_in_4 & 1u) && (st == 7u || st == 15u) && g_patch.style != STYLE_SOMETIMES && bm_mode == BREATH_DRIVING)
+                    g_drums.snare_trig = (st == 7u) ? 46u : 54u;
+                if (bar_in_4 == 3u && st >= 12u && (bm_mode == BREATH_DRIVING || (sec == SEC_WALL && bm_mode == BREATH_AIRY))) {
+                    if (st == 12u) { g_drums.tom_pitch = 2u; g_drums.tom_trig = 96u; }
+                    else if (st == 14u) { g_drums.tom_pitch = 1u; g_drums.tom_trig = 108u; g_drums.snare_trig = 78u; }
+                    else if (st == 15u) { g_drums.tom_pitch = 0u; g_drums.tom_trig = 120u; g_drums.snare_trig = 102u; }
+                }
+                if (dh) {
+                    if (st == 0u && (bar_in_4 == 0u && g_song.bar >= 4u))
+                        g_drums.hat_trig = 240u;
+                    else if (dh >= 128u && sec == SEC_VERSE && !dkit_drive && dkit != DKIT_BRUSH)
+                        g_drums.hat_trig = 76u;
+                    else
+                        g_drums.hat_trig = (dkit_drive && dh < 110u) ? (uint8_t)(dh + 16u) : dh;
+                } else if (dkit_drive && g_patch.style != STYLE_AMBIENT && (st & 1u) == 0u) {
+                    /* Driving 8th-note hi-hat / ride-crash momentum */
+                    g_drums.hat_trig = (st == 0u && bar_in_4 == 0u) ? 228u : (sec == SEC_WALL ? 104u : 82u);
+                }
+            }
+        }
+    }
+}
+
+/* Instant Live Scene recall: 0=AUTO form, 1=VERSE, 2=WALL, 3=BRIDGE (Haze) */
+static void gaze_apply_scene(uint8_t sc)
+{
+    g_song.scene = sc & 3u;
+    if (g_song.scene == 1u) {
+        g_song.section = SEC_VERSE;
+        g_song.cur_prog_id = g_song.prog_verse;
+        g_section_fuzz_boost = -2; g_section_cab_boost = 0; g_section_wash_boost = 0; g_section_wall_scale = 94;
+    } else if (g_song.scene == 2u) {
+        g_song.section = SEC_WALL;
+        g_song.cur_prog_id = g_song.prog_wall;
+        g_section_fuzz_boost = 16; g_section_cab_boost = 12; g_section_wash_boost = 12; g_section_wall_scale = 108;
+    } else if (g_song.scene == 3u) {
+        g_song.section = SEC_HAZE;
+        g_song.cur_prog_id = g_song.prog_bridge;
+        g_section_fuzz_boost = -14; g_section_cab_boost = -8; g_section_wash_boost = 20; g_section_wall_scale = 86;
+    } else if (!g_song.playing) {
+        g_section_fuzz_boost = 0; g_section_cab_boost = 0; g_section_wash_boost = 0; g_section_wall_scale = 100;
+    }
+}
+
+/* Helper: strum any gaze_chord_t live on the player voices + clean sub-bass */
+static void gaze_strum_chord_obj(const gaze_chord_t *ch, uint32_t vel)
+{
+    uint32_t airy_reg = (g_patch.style == STYLE_AMBIENT || g_patch.style == STYLE_SOUVLAKI) ? 1u : 0u;
+    uint32_t base_note = (airy_reg ? 52u : 48u) + ((g_patch.root_key + (uint32_t)ch->root_off + 8u) % 12u);
+    if (base_note > (airy_reg ? 60u : 57u)) base_note -= 12u;
+    uint16_t stag = airy_reg ? (uint16_t)(90u + (uint16_t)g_patch.strum * 4u)
+                             : (uint16_t)(22u + (uint16_t)(g_patch.strum >> 2));
+    uint32_t k;
+    for (k = 0u; k < 4u; k++) {
+        uint32_t n = base_note + (uint32_t)ch->iv[k];
+        if (n > 84u) n -= 12u;
+        gaze_note_on(n, vel > k * 5u ? vel - k * 5u : 70u, (uint16_t)(k * stag), 0u);
+    }
+    if (!g_song.playing) {
+        uint32_t bn = base_note - 12u;
+        g_bass.note = (uint8_t)bn;
+        g_bass.inc = midi_to_inc(bn);
+        g_bass.vel = 112u;
+        g_bass.gate = 1u;
+        g_bass.trig = 1u;
+    }
+    g_song.active_chord_root = (uint8_t)(base_note % 12u);
+    format_chord_name(g_song.active_chord_name, base_note % 12u, ch->tag);
+}
+
+/* One-tap / drag unified Electric Guitar Strum Pad (root + 5th + 9th/octave + bass root!) */
+static void gaze_strum_power_chord(uint32_t vel)
+{
+    const gaze_chord_t *ch = song_get_chord(g_song.chord_idx);
+    gaze_strum_chord_obj(ch, vel);
+}
+
+static void gaze_release_strum_chord(void)
+{
+    uint32_t v;
+    for (v = 0u; v < GAZE_NV; v++) {
+        if (!g_voices[v].is_song) g_voices[v].gate = 0u;
+    }
+    if (!g_song.playing) g_bass.gate = 0u;
+}
+
+/* 6 Live Diatonic Shoegaze Chord Pads (0..5 = Iadd9, iiim9, IVmaj7, Vsus4, vim11, bVII6/9) */
+static void gaze_pad_trigger(uint32_t pad_idx, uint32_t down)
+{
+    if (down) gaze_strum_chord_obj(&GAZE_PADS[pad_idx % GAZE_NPADS], 114u);
+    else      gaze_release_strum_chord();
+}
+
+static void gaze_live_key_on(uint32_t root_note, uint32_t vel)
+{
+    if (g_rec_armed) {
+        if (g_rec_chord_mode) {
+            /* Record 4-bar custom chord progression from played keys (scale degree -> 8-chord palette) */
+            static const uint8_t DEG_TO_PAL[12] = { 0u, 1u, 1u, 2u, 2u, 3u, 3u, 4u, 5u, 5u, 6u, 7u };
+            uint32_t rel_pc = (root_note + 12u - (g_patch.root_key % 12u)) % 12u;
+            uint8_t pal = DEG_TO_PAL[rel_pc];
+            g_custom_prog[g_rec_chord_slot & 3u] = pal;
+            g_custom_prog_on = 1u;
+            g_song.preset_song = 255u;
+            g_rec_chord_slot = (uint8_t)((g_rec_chord_slot + 1u) & 3u);
+            gaze_strum_chord_obj(&GAZE_CUSTOM_PALETTE[pal], vel > 114u ? 114u : vel);
+            return;
+        } else {
+            /* Clear old auto-generated melody on first recorded note */
+            if (!g_rec_cleared) {
+                uint32_t bb, ss;
+                for (bb = 0u; bb < 4u; bb++)
+                    for (ss = 0u; ss < 16u; ss++) { g_song.lead_a[bb][ss] = LEAD_REST; g_song.lead_b[bb][ss] = LEAD_REST; }
+                g_rec_cleared = 1u;
+            }
+            uint32_t rn = root_note;
+            if (rn < 24u) rn = 24u;
+            if (rn > 108u) rn = 108u;
+            if (g_song.playing) {
+                /* Live-overdub quantized to running 4-bar x 16-step beat */
+                uint32_t b = g_song.bar & 3u;
+                uint32_t s = g_song.step & 15u;
+                g_song.lead_a[b][s] = (int8_t)rn;
+                g_song.lead_b[b][s] = (int8_t)rn;
+                if (s + 1u < 16u) { g_song.lead_a[b][s + 1u] = LEAD_HOLD; g_song.lead_b[b][s + 1u] = LEAD_HOLD; }
+                if (s + 2u < 16u) { g_song.lead_a[b][s + 2u] = LEAD_HOLD; g_song.lead_b[b][s + 2u] = LEAD_HOLD; }
+            } else {
+                /* Step-entry sequencer (when song is stopped): enter 8th-note steps across 4 bars */
+                uint32_t b = (g_rec_step >> 3) & 3u;
+                uint32_t s = (g_rec_step & 7u) << 1;
+                g_song.lead_a[b][s] = (int8_t)rn;
+                g_song.lead_b[b][s] = (int8_t)rn;
+                g_song.lead_a[b][s + 1u] = LEAD_HOLD;
+                g_song.lead_b[b][s + 1u] = LEAD_HOLD;
+                g_rec_step = (uint8_t)((g_rec_step + 1u) & 31u);
+                if (g_rec_len < 32u) g_rec_len++;
+                g_user_seq_mode = 1u;
+                gaze_seq_save_slot(g_seq_slot_idx);
+            }
+            g_lead.note = (uint8_t)rn;
+            g_lead.target_inc = midi_to_inc(rn);
+            g_lead.vel = (uint8_t)(vel > 127u ? 127u : vel);
+            g_lead.gate = 1u;
+            g_lead.trig = 1u;
+            return;
+        }
+    }
+    if (g_live_lead_mode) {
+        g_lead.note = (uint8_t)root_note;
+        g_lead.target_inc = midi_to_inc(root_note);
+        g_lead.vel = (uint8_t)(vel > 127u ? 127u : vel);
+        g_lead.gate = 1u;
+        g_lead.trig = 1u;
+        return;
+    }
+    uint16_t stag = (uint16_t)(120u + (uint16_t)g_patch.strum * 6u);
+    gaze_note_on(root_note, vel, 0u, 0u);
+    if (g_song.playing) {
+        /* Only 2 live slots (v=4,5) are reserved during song playback: add clean 5th without self-stealing root! */
+        if (g_patch.chord_mode != CHORD_OFF)
+            gaze_note_on(root_note + 7u, vel * 85u / 100u, stag, 0u);
+    } else {
+        switch (g_patch.chord_mode) {
+            case CHORD_SUS2:
+                gaze_note_on(root_note + 7u, vel * 9u / 10u, stag, 0u);
+                gaze_note_on(root_note + 14u, vel * 8u / 10u, (uint16_t)(stag * 2u), 0u);
+                break;
+            case CHORD_MAJ7:
+                gaze_note_on(root_note + 7u, vel * 9u / 10u, stag, 0u);
+                gaze_note_on(root_note + 11u, vel * 8u / 10u, (uint16_t)(stag * 2u), 0u);
+                gaze_note_on(root_note + 16u, vel * 7u / 10u, (uint16_t)(stag * 3u), 0u);
+                break;
+            case CHORD_ADD9:
+                gaze_note_on(root_note + 7u, vel * 9u / 10u, stag, 0u);
+                gaze_note_on(root_note + 14u, vel * 8u / 10u, (uint16_t)(stag * 2u), 0u);
+                gaze_note_on(root_note + 16u, vel * 7u / 10u, (uint16_t)(stag * 3u), 0u);
+                break;
+            case CHORD_MIN11:
+                gaze_note_on(root_note + 7u, vel * 9u / 10u, stag, 0u);
+                gaze_note_on(root_note + 10u, vel * 8u / 10u, (uint16_t)(stag * 2u), 0u);
+                gaze_note_on(root_note + 17u, vel * 7u / 10u, (uint16_t)(stag * 3u), 0u);
+                break;
+            case CHORD_OPEN5:
+                gaze_note_on(root_note + 7u, vel * 9u / 10u, stag, 0u);
+                gaze_note_on(root_note + 12u, vel * 8u / 10u, (uint16_t)(stag * 2u), 0u);
+                gaze_note_on(root_note + 19u, vel * 7u / 10u, (uint16_t)(stag * 3u), 0u);
+                break;
+            default:
+                break;
+        }
+    }
+    if (!g_song.playing) {
+        uint32_t bn = root_note >= 48u ? root_note - 12u : root_note;
+        g_bass.note = (uint8_t)bn;
+        g_bass.inc = midi_to_inc(bn);
+        g_bass.vel = (uint8_t)(vel > 105u ? 105u : vel);
+        g_bass.gate = 1u;
+        g_bass.trig = 1u;
+    }
+}
+
+static void gaze_live_key_off(uint32_t root_note)
+{
+    if (g_live_lead_mode) {
+        if (g_lead.note == (uint8_t)root_note) g_lead.gate = 0u;
+        return;
+    }
+    gaze_note_off(root_note, 0u);
+    if (g_patch.chord_mode != CHORD_OFF) {
+        gaze_note_off(root_note + 7u, 0u);
+        gaze_note_off(root_note + 10u, 0u);
+        gaze_note_off(root_note + 11u, 0u);
+        gaze_note_off(root_note + 12u, 0u);
+        gaze_note_off(root_note + 14u, 0u);
+        gaze_note_off(root_note + 16u, 0u);
+        gaze_note_off(root_note + 17u, 0u);
+        gaze_note_off(root_note + 19u, 0u);
+    }
+    if (!g_song.playing) {
+        uint32_t v, any_live = 0u;
+        for (v = 0u; v < GAZE_NV; v++) if (!g_voices[v].is_song && g_voices[v].gate) any_live = 1u;
+        if (!any_live) g_bass.gate = 0u;
+    }
+}

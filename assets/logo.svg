@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="GAZE-1 Logo">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="44%" r="62%">
+      <stop offset="0%" stop-color="#351024"/>
+      <stop offset="52%" stop-color="#190812"/>
+      <stop offset="100%" stop-color="#0b0509"/>
+    </radialGradient>
+    <radialGradient id="bloom" cx="50%" cy="48%" r="42%">
+      <stop offset="0%" stop-color="#ff6ca3" stop-opacity="0.42"/>
+      <stop offset="55%" stop-color="#c9356e" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#c9356e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="waveMain" x1="8%" y1="50%" x2="92%" y2="50%">
+      <stop offset="0%" stop-color="#ff6b9d"/>
+      <stop offset="48%" stop-color="#ffd6e5"/>
+      <stop offset="100%" stop-color="#f57aa4"/>
+    </linearGradient>
+    <linearGradient id="waveEcho" x1="8%" y1="50%" x2="92%" y2="50%">
+      <stop offset="0%" stop-color="#a83b6e" stop-opacity="0.75"/>
+      <stop offset="50%" stop-color="#ff85b3" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#8b2c5c" stop-opacity="0.75"/>
+    </linearGradient>
+    <linearGradient id="ring" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ff9ec2" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#6b1d45" stop-opacity="0.25"/>
+    </linearGradient>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="7" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Deep crimson-obsidian app icon canvas -->
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect x="14" y="14" width="484" height="484" rx="98" fill="none" stroke="url(#ring)" stroke-width="3"/>
+
+  <!-- Reverse-reverb bloom aura -->
+  <circle cx="256" cy="236" r="196" fill="url(#bloom)"/>
+  <circle cx="256" cy="236" r="148" fill="none" stroke="#ff7aa8" stroke-opacity="0.14" stroke-width="2.5"/>
+  <circle cx="256" cy="236" r="102" fill="none" stroke="#ffb3cf" stroke-opacity="0.16" stroke-width="2"/>
+
+  <!-- Double-tracked shoegaze glide waveform -->
+  <path d="M 78 248 C 122 248, 136 144, 186 144 C 234 144, 240 318, 290 318 C 338 318, 356 176, 404 176 C 424 176, 434 212, 434 212"
+        fill="none" stroke="url(#waveEcho)" stroke-width="22" stroke-linecap="round" opacity="0.65" transform="translate(0,18)"/>
+  <path d="M 78 248 C 122 248, 136 132, 186 132 C 236 132, 240 312, 290 312 C 338 312, 356 164, 404 164 C 424 164, 434 202, 434 202"
+        fill="none" stroke="url(#waveMain)" stroke-width="20" stroke-linecap="round" filter="url(#glow)"/>
+
+  <!-- Subtle starry shimmer dots -->
+  <circle cx="186" cy="132" r="7" fill="#fff2f7"/>
+  <circle cx="290" cy="312" r="6" fill="#ff9ec2"/>
+  <circle cx="404" cy="164" r="6.5" fill="#ffe0ec"/>
+
+  <!-- Clean geometric wordmark -->
+  <text x="256" y="424" text-anchor="middle"
+        font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+        font-size="54" font-weight="800" letter-spacing="10" fill="#ffe8f1">GAZE-1</text>
+</svg>
