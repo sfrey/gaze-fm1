@@ -1,9 +1,9 @@
-# GAZE-1 v0.5 beta — Shoegaze Synthesizer, Effects Rig & Song Creator for M-VAVE FM-1
+# GAZE-1 v0.6 beta — Shoegaze Synthesizer, Effects Rig & Song Creator for M-VAVE FM-1
 
 **GAZE-1** (firmware identity `FM-1_960`) is an open-source, pure-integer shoegaze synthesizer, 7-pedal stereo effects rig, generative song engine, and 8-slot sequence song composer for the **M-VAVE FM-1** handheld synth—plus a bit-exact **WebAssembly browser studio** running the exact same C firmware.
 
 - **Live Web Studio (GitHub Pages):** https://sfrey.github.io/gaze-fm1/
-- **Firmware Download (`0.5 beta`):** https://sfrey.github.io/gaze-fm1/download.html
+- **Firmware Download (`v0.6 beta`):** https://sfrey.github.io/gaze-fm1/download.html
 - **Full User Manual:** [docs/MANUAL.md](docs/MANUAL.md) · https://sfrey.github.io/gaze-fm1/manual.html
 - **1-Page Printable Cheat Sheet:** [docs/CHEATSHEET.md](docs/CHEATSHEET.md) · https://sfrey.github.io/gaze-fm1/cheatsheet.html
 
@@ -38,9 +38,9 @@ Open the [Live Web Studio](https://sfrey.github.io/gaze-fm1/) or [web/gaze-fm1-s
 ---
 
 ## Highlights
-- **Sound, Vocal & Drum Engine**: 4-operator FM + 6 triple-oscillator guitar pickup models (`Glidemaster`, `Panther`, `Chime 12-Str`, `Acoustic`, `Twang Bridge`, `Baritone`) + **8 human shoegaze vocal leads** (`Dream Ooh`, `Haze Aah`, `Choir Ahh`, `Angel Vox`, `Soft Hum`, `Dusk Vox`, `Velvet Oh`, `Sigh Echo`) + **6 percussion kits** (`Shoegaze Kit`, `Tape Loop`, `Tamb + Shaker`, `Submerged`, `Live Room`, `Bronze Wash`), zero-DC idle DSP, 100% fixed-point integer arithmetic.
+- **Sound, Vocal Harmony & Drum Engine**: 4-operator FM + 6 triple-oscillator guitar pickup models (`Glidemaster`, `Panther`, `Chime 12-Str`, `Acoustic`, `Twang Bridge`, `Baritone`) + **8 human shoegaze vocal leads** with smooth voice-leading, **chord-following 2-part harmony duet** (for songs & live solos backed by the band), and reverb/tremolo wall glue + **6 percussion kits** (`Shoegaze Kit`, `Tape Loop`, `Tamb + Shaker`, `Submerged`, `Live Room`, `Bronze Wash`), zero-DC idle DSP, 100% fixed-point integer arithmetic.
 - **7-Pedal Shoegaze Rig + Cloud Freeze**: 3-mode Reverse Reverb (`Reverse Gate`, `Cloud Bloom`, `True Backward`), Asymmetric/Octave Fuzz, Analog Amp Tremolo, Chorus, Delay, Hall, Shimmer, Pre/Post-Fuzz routing toggle, spring-loaded Glide Whammy Bar, and latched **Infinite Cloud Freeze** (`SEL + B3` / Web / MIDI CC 66).
-- **Generative Song Engine**: 8 shoegaze styles, 6 generative engines, 4 harmonic form pacing styles, 3 breathing & space modes, and automatic Cycle 2+ evolution (`EVOLVE`).
+- **Generative Song Engine & Living-Band Variation**: 8 shoegaze styles, 6 generative engines, 4 harmonic form pacing styles, 3 breathing & space modes, automatic Cycle 2+ evolution (`EVOLVE`), and organic per-bar micro-variation (subtle BPM rubato, occasional 3/4 · 7/8 · 5/4 slips, chord-length holds, tremolo, and fuzz/cabinet drift).
 - **8-Slot Sequence Song Composer**: Step-record or live-overdub into `S1–S8` with Note Ties, Undo, `1× / ½×` step rate, Slot Copy, **Bar-Quantized Live Queueing**, **16-Step Song Chain**, **4-Section Song Mapper** (`INTRO / VERSE / WALL! / HAZE`), and **Solo vs. `+ Backing Band`** toggle.
 - **Hardware & Offline PWA Studio**: Custom crimson waveform boot splash and real-time `CPU XX% PK YY%` headroom meter (`GLO` 2×) on the FM-1 TFT; installable offline PWA Web Studio with hot-plug Web MIDI, Tap Tempo, Stereo WAV recorder, Type 1 `.mid` export, and portable `.gaze.json` song-bank save/load.
 

@@ -1,4 +1,4 @@
-# GAZE-1 v0.5 beta — 1-Page Cheat Sheet
+# GAZE-1 v0.6 beta — 1-Page Cheat Sheet
 
 ## FM-1 Hardware Pages & 4 Knobs
 

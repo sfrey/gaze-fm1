@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>GAZE-1 v0.5 beta — Shoegaze Synth &amp; Generative Song Firmware for M-VAVE FM-1</title>
+  <title>GAZE-1 v0.6 beta — Shoegaze Synth &amp; Generative Song Firmware for M-VAVE FM-1</title>
   <meta name="description" content="Open-source shoegaze synthesizer, pre-fuzz reverse-bloom effects engine, and generative song creator firmware for the M-VAVE FM-1 pocket synth. Built for crimson glide walls and the full shoegaze spectrum. Play the exact C firmware live in your browser." />
   <meta name="theme-color" content="#12080c" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -29,7 +29,7 @@
         </svg>
         <span style="display:flex;flex-direction:column;">
           <span class="brand-mark">GAZE-1</span>
-          <span class="brand-sub">M-VAVE FM-1 · 0.5 beta · FM-1_960</span>
+          <span class="brand-sub">M-VAVE FM-1 · v0.6 beta · FM-1_960</span>
         </span>
       </a>
       <nav class="nav-links" aria-label="Primary">
@@ -41,7 +41,7 @@
         <button type="button" class="btn-doc" id="btn-open-cheatsheet">Cheat Sheet</button>
         <button type="button" class="chip" id="btn-install-pwa" style="display:none;padding:4px 10px;font-size:0.74rem;border-color:rgba(255,158,194,0.55);color:#ffd6e5;">Install App</button>
       </nav>
-      <a class="btn-dl" id="top-dl-btn" href="gaze-fm1.fwsc" download="gaze-fm1-0.5-beta.fwsc">Download .fwsc (598 KB)</a>
+      <a class="btn-dl" id="top-dl-btn" href="gaze-fm1.fwsc" download="gaze-fm1-0.6-beta.fwsc">Download .fwsc (598 KB)</a>
     </div>
   </header>
 
@@ -53,17 +53,17 @@
       </div>
       <div>
         <p class="hero-lead">
-          <strong>GAZE-1 v0.5 beta</strong> turns the M-VAVE FM-1 into a dual-amp stereo shoegaze synthesizer, full pedalboard, and 3-section generative song machine.
+          <strong>GAZE-1 v0.6 beta</strong> turns the M-VAVE FM-1 into a dual-amp stereo shoegaze synthesizer, full pedalboard, and 3-section generative song machine.
           Built around crimson-haze glide strumming, 6 modeled guitars, 3-mode reverse reverb, modulated cathedral hall, analog amp tremolo, 6 live chord pads, and a glide whammy bar —
           running bit-for-bit in pure integer C on hardware and right here via WebAssembly.
         </p>
         <div class="hero-specs">
-          <span><strong>Flash</strong> 109.9 KB / 581 KB</span>
+          <span><strong>Flash</strong> 111.9 KB / 581 KB</span>
           <span><strong>Engine</strong> Dual-Amp Stereo · Modulated FDN · Bus Glue</span>
           <span><strong>Live</strong> 6 Chord Pads · 3 Scenes · 7 Stomp Bypasses</span>
         </div>
         <div class="hero-doc-bar" aria-label="Documentation">
-          <button type="button" class="doc-cta primary" id="btn-hero-manual">Full User Manual (0.5 beta)</button>
+          <button type="button" class="doc-cta primary" id="btn-hero-manual">Full User Manual (v0.6 beta)</button>
           <button type="button" class="doc-cta" id="btn-hero-cheatsheet">Full 1-Page Cheat Sheet</button>
         </div>
       </div>
@@ -614,7 +614,7 @@
               <option value="12">13 — SUNDRENCH (Euphoric Major Post-Gaze)</option>
               <option value="13">14 — HALO VEGA (Ethereal Shimmer Hall)</option>
               <option value="14">15 — SWIRL HAZE (Heavy Woolly Fuzz)</option>
-              <option value="15">16 — ALL U NEED (136 BPM Octave Glide)</option>
+              <option value="15">16 — ALL U NEED (126 BPM Octave Glide)</option>
             </select>
           </div>
         </div>
@@ -695,7 +695,7 @@
           </div>
           <p class="world-desc">Bright 12-string chime (+12 st twin oscillator &amp; high OP2 index) crashing into crunchy British overdrive with an open 4.2 kHz cabinet filter and propulsive eighth-note motorik bass.</p>
           <div class="world-foot">
-            <span>132 BPM · FUZZ → REV · Aadd9 → G6 → Dadd9</span>
+            <span>122 BPM · FUZZ → REV · Aadd9 → G6 → Dadd9</span>
             <button type="button" class="world-load" data-load-play="3">Load &amp; Play</button>
           </div>
         </article>
@@ -719,7 +719,7 @@
           </div>
           <p class="world-desc">High-gain screaming fuzz with octave-up rectifier harmonics, relentless driving percussion, soaring minor-to-euphoric-major post-rock chords, and vast octave-shimmer reverb tails.</p>
           <div class="world-foot">
-            <span>142 BPM · High-Gain Octave Fuzz · Fm9 → Dbmaj7</span>
+            <span>132 BPM · High-Gain Octave Fuzz · Fm9 → Dbmaj7</span>
             <button type="button" class="world-load" data-load-play="5">Load &amp; Play</button>
           </div>
         </article>
@@ -743,7 +743,7 @@
           </div>
           <p class="world-desc">Wide detuned triple-oscillator Twang Bridge guitar walls through crunchy bedroom saturation, bouncy dotted-8th tape echoes, and emotional 9th/11th chord lifts.</p>
           <div class="world-foot">
-            <span>126 BPM · Detune 84% · Fmaj9 → Am7 → G6</span>
+            <span>116 BPM · Detune 84% · Fmaj9 → Am7 → G6</span>
             <button type="button" class="world-load" data-load-play="7">Load &amp; Play</button>
           </div>
         </article>
@@ -831,7 +831,7 @@ python3 tools/fm1_install.py --info   # -> FM-1_960
 # 3. USB Rescue (always available)
 # Hold OCT- while switching on -> enters USB updater cleanly</pre>
           <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;">
-            <a class="ctl-btn primary" id="bottom-dl-btn" href="gaze-fm1.fwsc" download="gaze-fm1-0.5-beta.fwsc">Download gaze-fm1-0.5-beta.fwsc</a>
+            <a class="ctl-btn primary" id="bottom-dl-btn" href="gaze-fm1.fwsc" download="gaze-fm1-0.6-beta.fwsc">Download gaze-fm1-0.6-beta.fwsc</a>
             <a class="ctl-btn" href="#emulator">Back to Emulator</a>
           </div>
         </div>
@@ -851,7 +851,7 @@ python3 tools/fm1_install.py --info   # -> FM-1_960
     </section>
 
     <footer>
-      <span>GAZE-1 v0.5 beta · GPL-3.0-only · Pure-integer M-VAVE FM-1 firmware &amp; WebAssembly studio.</span>
+      <span>GAZE-1 v0.6 beta · GPL-3.0-only · Pure-integer M-VAVE FM-1 firmware &amp; WebAssembly studio.</span>
       <span style="display:flex;gap:8px;flex-wrap:wrap;">
         <button type="button" class="btn-doc" id="btn-open-manual-foot">Full User Manual</button>
         <button type="button" class="btn-doc" id="btn-open-cheatsheet-foot">Full 1-Page Cheat Sheet</button>
@@ -862,7 +862,7 @@ python3 tools/fm1_install.py --info   # -> FM-1_960
   <dialog id="manual-modal" style="max-width:860px;width:94vw;max-height:88vh;background:#160c12;color:#f6eae4;border:1px solid rgba(255,118,168,0.42);border-radius:14px;padding:0;box-shadow:0 24px 64px rgba(0,0,0,0.75);">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;border-bottom:1px solid rgba(255,255,255,0.1);position:sticky;top:0;background:#160c12;z-index:2;flex-wrap:wrap;">
       <div class="doc-modal-tabs">
-        <button type="button" class="doc-tab-btn active" id="doc-tab-manual">Full User Manual (0.5 beta)</button>
+        <button type="button" class="doc-tab-btn active" id="doc-tab-manual">Full User Manual (v0.6 beta)</button>
         <button type="button" class="doc-tab-btn" id="doc-tab-cheatsheet">Full 1-Page Cheat Sheet</button>
       </div>
       <button type="button" class="chip" id="btn-close-manual" style="padding:4px 12px;">Close ✕</button>

@@ -1,4 +1,4 @@
-# GAZE-1 v0.5 beta User Manual
+# GAZE-1 v0.6 beta User Manual
 
 GAZE-1 is a complete shoegaze synthesizer, stereo effects rig, generative song engine, and 8-slot sequence song composer for the **M-VAVE FM-1** hardware (`FM-1_960`) and its bit-exact **WebAssembly Studio**.
 
@@ -48,7 +48,7 @@ Both the M-VAVE FM-1 hardware and the Web Studio run the **exact same C firmware
 - **6 Guitar Pickup Models** (`GTR+` Knob 1): Glidemaster, Panther, Chime 12-Str, Acoustic, Twang Bridge, Baritone.
 
 ### 8 Counter-Lead Voices (Human Shoegaze Vocal Ensemble)
-Control Lead Volume (`LLVL`, Knob 2), Lead Octave (`LOCT`, Knob 3), and Lead Voice (`LVOC`, Knob 4) together on **`SEQ` (2× `SEQ2`)**—or in the **Counter-Lead** panel in the Web Studio (where **Lead Volume** sits right next to **Lead Octave**). All 8 voices run through a 3-formant parallel vocal tract (`F1/F2/F3`), warm glottal + filtered breath source, gentle upward onset pitch scoop, delayed ~4.6–5.1 Hz vibrato bloom, and boosted FDN cathedral hall haze:
+Control Lead Volume (`LLVL`, Knob 2), Lead Octave (`LOCT`, Knob 3), and Lead Voice (`LVOC`, Knob 4) together on **`SEQ` (2× `SEQ2`)**—or in the **Counter-Lead** panel in the Web Studio (where **Lead Volume** sits right next to **Lead Octave**). All 8 voices run through a 3-formant parallel vocal tract (`F1/F2/F3`), warm glottal + filtered breath source, smooth voice-leading, **chord-following 2-part harmony duet** (blooming on `WALL!` choruses and live solos backed by the band), gentle upward onset pitch scoop, delayed ~4.6–5.1 Hz vibrato bloom, shared tape wobble, and boosted cathedral hall + reverse-reverb wall glue:
 - **`DREAM OOH`** (`OOH`): Whispered breathy `"ooh"` morphing toward `"oh"` in choruses.
 - **`HAZE AAH`** (`AAH`): Breathy `"oh"` opening to soaring `"ah"` on chorus peaks.
 - **`CHOIR AHH`** (`CHR`): Lush 3-voice (`-7c / 0c / +7c`) tape choir `"uh"` blooming to `"ah"` with slow cathedral swell.

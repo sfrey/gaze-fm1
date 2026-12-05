@@ -206,6 +206,10 @@ typedef struct {
     volatile uint8_t vowel_tgt;     /* 0=closed oo/mm (verse), 1=oh, 2=open ah (chorus) */
     uint32_t cur_inc;
     uint32_t ph_car, ph_mod, ph_twin, vib_ph;
+    volatile uint32_t harm_target_inc;  /* true chord-tone vocal harmony duet pitch */
+    volatile uint16_t harm_lvl_tgt;     /* 0..4096 harmony swell (blooms on WALL! choruses) */
+    uint32_t harm_cur_inc, ph_harm;
+    int32_t  harm_lvl_sm;
     int32_t env, env_smooth;
     int32_t chiff_env, bell_env, glide_env;
     int32_t vib_env, vowel_sm;      /* delayed human vibrato ramp 0..32767, smoothed vowel 0..4096 */
@@ -390,6 +394,10 @@ static volatile int32_t g_section_fuzz_boost = 0;
 static volatile int32_t g_section_wash_boost = 0;
 static volatile int32_t g_section_cab_boost  = 0;
 static volatile int32_t g_section_wall_scale = 100;
+static volatile int32_t g_rand_fuzz_off      = 0;
+static volatile int32_t g_rand_cab_off       = 0;
+static volatile int32_t g_rand_trem_dp_off   = 0;
+static volatile int32_t g_rand_trem_rt_off   = 0;
 static volatile uint32_t g_dsp_us = 0;
 static volatile uint32_t g_dsp_peak_us = 0;
 
@@ -656,12 +664,12 @@ static void app_audio(int32_t *out, uint32_t n)
     uint32_t i, v;
     uint8_t algo = g_patch.algo & 7u;
     int32_t p_glide = g_patch.glide;
-    int32_t p_fuzz = g_patch.fuzz + g_section_fuzz_boost;
+    int32_t p_fuzz = g_patch.fuzz + g_section_fuzz_boost + g_rand_fuzz_off;
     int32_t p_op2 = g_patch.op2_lvl;
     int32_t p_wash = g_patch.wash + g_section_wash_boost;
     int32_t p_rev = g_patch.rev_bloom;
     int32_t p_oct = g_patch.octavia;
-    int32_t p_cab = g_patch.cab_lp + g_section_cab_boost;
+    int32_t p_cab = g_patch.cab_lp + g_section_cab_boost + g_rand_cab_off;
     int32_t p_cho = g_patch.chorus;
     int32_t p_dly = g_patch.delay;
     int32_t p_hall = g_patch.hall;
@@ -681,8 +689,10 @@ static void app_audio(int32_t *out, uint32_t n)
     uint8_t gtr_model = g_patch.guitar_model % GTR_NMODELS;
     uint8_t rev_mode  = g_patch.rev_mode % REV_NMODES;
     uint32_t rev_win  = 6800u + (uint32_t)g_patch.rev_time * 236u; /* 154 ms .. 689 ms! */
-    int32_t p_trem_dp = g_patch.trem_depth;
-    int32_t p_trem_rt = g_patch.trem_rate;
+    int32_t p_trem_dp = g_patch.trem_depth + g_rand_trem_dp_off;
+    int32_t p_trem_rt = g_patch.trem_rate + g_rand_trem_rt_off;
+    if (p_trem_dp < 0) p_trem_dp = 0; else if (p_trem_dp > 100) p_trem_dp = 100;
+    if (p_trem_rt < 0) p_trem_rt = 0; else if (p_trem_rt > 100) p_trem_rt = 100;
     uint8_t trem_sh   = g_patch.trem_shape % TREM_NMODES;
     uint32_t amp_trem_inc = (uint32_t)(1600000u + p_trem_rt * 195000u);
 
@@ -1115,6 +1125,22 @@ static void app_audio(int32_t *out, uint32_t n)
                               : (lead_inc << 1);
         uint32_t lead_mod_inv = calc_inv_dt(lead_mod_inc);
 
+        /* Companion Chord-Tone Vocal Harmony Duet (shares vibrato, tape wobble & glide!) */
+        if (g_lead.harm_target_inc) {
+            if (!g_lead.harm_cur_inc) g_lead.harm_cur_inc = g_lead.harm_target_inc;
+            else {
+                int32_t hdiff = (int32_t)(g_lead.harm_target_inc - g_lead.harm_cur_inc);
+                g_lead.harm_cur_inc += (uint32_t)(hdiff >> 4);
+            }
+        }
+        g_lead.harm_lvl_sm += ((int32_t)g_lead.harm_lvl_tgt - g_lead.harm_lvl_sm) >> 5;
+        uint32_t harm_inc = 0u, harm_inv = 0u;
+        if (g_lead.harm_lvl_sm > 32 && g_lead.harm_cur_inc) {
+            harm_inc = (uint32_t)(((uint64_t)g_lead.harm_cur_inc * (uint32_t)lead_pm) >> 16);
+            if (harm_inc < 65536u) harm_inc = 65536u;
+            harm_inv = calc_inv_dt(harm_inc);
+        }
+
         /* 3-Formant Vocal Tract targets (f_q12 ~= fc * 0.5836 @ 44.1 kHz) driven by vowel_sm + slow mouth drift */
         int32_t v_open = g_lead.vowel_sm + ((morph - 16384) >> 5);
         if (v_open < 0) v_open = 0;
@@ -1400,6 +1426,13 @@ static void app_audio(int32_t *out, uint32_t n)
                 } else {
                     glot_in = (g1 * 10 + g2 * 10 + f0 * 12) >> 5;
                 }
+                if (harm_inc) {
+                    g_lead.ph_harm += harm_inc;
+                    int32_t h_saw = gaze_polyblep_saw(g_lead.ph_harm, harm_inc, harm_inv);
+                    int32_t h_sin = gaze_sine(g_lead.ph_harm);
+                    int32_t h_src = (h_sin * 20 + h_saw * 12) >> 5;
+                    glot_in = clamp16(glot_in + ((h_src * g_lead.harm_lvl_sm) >> 14));
+                }
                 g_lead.glot_lp += ((glot_in - g_lead.glot_lp) * 680) >> 12;
                 int32_t nz = dsp_noise();
                 g_lead.breath_lp += ((nz - g_lead.breath_lp) * 1800) >> 12;
@@ -1419,7 +1452,7 @@ static void app_audio(int32_t *out, uint32_t n)
                 g_lead.f3_lp = clamp16(g_lead.f3_lp + ((g_lead.f3_bp * vf3) >> 12));
 
                 int32_t vsum = (g_lead.f1_bp * 16 + g_lead.f2_bp * 13 + g_lead.f3_bp * v_f3_mix + g_lead.f1_lp * v_f1_lp_mix) >> 5;
-                g_lead.lp_z += ((vsum - g_lead.lp_z) * 1650) >> 12; /* gentle de-essing lowpass */
+                g_lead.lp_z += ((vsum - g_lead.lp_z) * 1380) >> 12; /* warm shoegaze tape vocal roll-off */
                 int32_t tone = soft_sat(g_lead.lp_z);
                 lead_s = (((tone * g_lead.env_smooth) >> 15) * p_lead_lv) / 238;
             }
@@ -1568,11 +1601,11 @@ static void app_audio(int32_t *out, uint32_t n)
             int32_t h_fb_eff  = cloud_freeze ? 4094 : hall_fb_q12;
             int32_t h_wet_eff = (cloud_freeze && b_hall_wet < 3200) ? 3200 : b_hall_wet;
             if (fx_order == 0u) {
-                int32_t lead_hall = (lead_s * 5) >> 3;
+                int32_t lead_hall = (lead_s * 7) >> 3;
                 int32_t h_in = cloud_freeze ? 0 : (gtr_body + (drum_rev_send >> 1) + lead_hall);
                 gaze_hall_step(h_in, hall_damp_q12, h_fb_eff, b_shim,
                                fdn_m1, fdn_m3, &hall_l, &hall_r);
-                rev_out = gaze_reverse_reverb_step(gtr_body, rev_mode, rev_win);
+                rev_out = gaze_reverse_reverb_step(gtr_body + (lead_s >> 2), rev_mode, rev_win);
                 int32_t rv = (rev_out * b_rev_wet) >> 12;
                 int32_t in_l = soft_sat(((gb_l * 5) >> 2) + rv + ((hall_l * h_wet_eff) >> 13));
                 int32_t in_r = soft_sat(((gb_r * 5) >> 2) + rv + ((hall_r * h_wet_eff) >> 13));
@@ -1584,9 +1617,11 @@ static void app_audio(int32_t *out, uint32_t n)
                 hall_l = hall_r = rev_out = 0;
             }
 
-            /* Analog Amp Tremolo + Stereo Quadrature Chorus (feeds vocals + gentle upper-drum bloom) + Tape Delay */
-            int32_t tr_l = ((amp_l * amp_trem_sm_l) >> 15) + lead_l;
-            int32_t tr_r = ((amp_r * amp_trem_sm_r) >> 15) + lead_r;
+            /* Analog Amp Tremolo + Stereo Quadrature Chorus (vocals tucked into wall with 25% amp-tremolo glue) */
+            int32_t v_tr_l = (((lead_l * (24576 + (amp_trem_sm_l >> 2))) >> 15) * 13) >> 4;
+            int32_t v_tr_r = (((lead_r * (24576 + (amp_trem_sm_r >> 2))) >> 15) * 13) >> 4;
+            int32_t tr_l = ((amp_l * amp_trem_sm_l) >> 15) + v_tr_l;
+            int32_t tr_r = ((amp_r * amp_trem_sm_r) >> 15) + v_tr_r;
             if (pfx & PUNCH_TREM_GATE) {
                 g_trem_ph += bpm * 6500u;
                 int32_t tg = (gaze_sine(g_trem_ph) + 32768) >> 1;

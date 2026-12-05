@@ -97,6 +97,9 @@ typedef struct {
     uint32_t samp_acc;
     uint32_t rng_state;
     uint8_t  cur_prog_id;
+    int8_t   bpm_drift;             /* organic per-bar tempo drift (-4..+4 BPM) */
+    uint8_t  bar_steps;             /* active bar length: 16 (4/4), 12 (3/4), 14 (7/8), or 20 (5/4) */
+    uint8_t  bar_step_pos;          /* 0..bar_steps-1 raw step position in current bar */
 } gaze_song_t;
 
 static gaze_song_t g_song;
@@ -798,6 +801,13 @@ static void song_start(void)
     }
     g_song.bar = 0;
     g_song.step = 15;
+    g_song.bar_steps = 16u;
+    g_song.bar_step_pos = 15u;
+    g_song.bpm_drift = 0;
+    g_rand_fuzz_off = 0;
+    g_rand_cab_off = 0;
+    g_rand_trem_dp_off = 0;
+    g_rand_trem_rt_off = 0;
     g_song.section = SEC_INTRO;
     g_user_seq_pos = 0u;
     g_user_seq_last_note = 0u;
@@ -816,10 +826,18 @@ static void song_start(void)
 static void song_stop(void)
 {
     g_song.playing = 0u;
+    g_song.bpm_drift = 0;
+    g_song.bar_steps = 16u;
+    g_song.bar_step_pos = 0u;
     g_section_fuzz_boost = 0;
     g_section_wash_boost = 0;
     g_section_cab_boost  = 0;
     g_section_wall_scale = 100;
+    g_rand_fuzz_off      = 0;
+    g_rand_cab_off       = 0;
+    g_rand_trem_dp_off   = 0;
+    g_rand_trem_rt_off   = 0;
+    g_lead.harm_lvl_tgt  = 0u;
     gaze_release_song_voices();
 }
 
@@ -911,12 +929,58 @@ static void song_strum_chord(const gaze_chord_t *ch, uint32_t root_key, uint8_t 
     format_chord_name(g_song.active_chord_name, base_note % 12u, ch->tag);
 }
 
+/* Chord-following companion harmony for live solos & user sequences:
+ * When backed by the band, sings the most consonant chord tone 3..9 st below ln;
+ * when unaccompanied, cleanly zeroes harmony so live notes stay pure single-voice. */
+static void song_update_lead_harmony(uint32_t ln, int with_band, uint8_t sec)
+{
+    if (!with_band) {
+        g_lead.harm_lvl_tgt = 0u;
+        return;
+    }
+    const gaze_chord_t *ch = song_get_chord(g_song.chord_idx);
+    uint32_t base_c = 36u + ((g_patch.root_key + (uint32_t)ch->root_off + 8u) % 12u);
+    uint32_t best_h = (ln > 45u) ? (ln - 5u) : (ln + 7u);
+    int32_t  best_err = 9999;
+    uint32_t ti;
+    for (ti = 0u; ti < 4u; ti++) {
+        int32_t cn = (int32_t)(base_c + (uint32_t)ch->iv[ti]);
+        while (cn < (int32_t)ln - 10) cn += 12;
+        while (cn >= (int32_t)ln - 2) cn -= 12;
+        if (cn < 36) continue;
+        int32_t gap = (int32_t)ln - cn; /* 3..10 semitones below */
+        int32_t err = gap - 5;          /* sweet spot: 4..7 st below (3rd/4th/5th) */
+        if (err < 0) err = -err;
+        if (err < best_err) {
+            best_err = err;
+            best_h = (uint32_t)cn;
+        }
+    }
+    g_lead.harm_target_inc = midi_to_inc(best_h);
+    g_lead.harm_lvl_tgt = (sec == SEC_WALL) ? 3600u : 1800u;
+}
+
+/* Organic mean-reverting integer random walk for living shoegaze playback */
+static int32_t song_drift_walk(int32_t cur, uint32_t r, int32_t step_sz, int32_t lim)
+{
+    int32_t d = (int32_t)(r % 3u) - 1; /* -1, 0, +1 */
+    cur += d * step_sz;
+    if ((r & 4u) && cur > (lim >> 1)) cur -= 1;
+    else if ((r & 4u) && cur < -(lim >> 1)) cur += 1;
+    if (cur > lim) cur = lim;
+    if (cur < -lim) cur = -lim;
+    return cur;
+}
+
 /* Sample-accurate generative & preset song tick */
 static void song_audio_tick(uint32_t n_frames)
 {
     if (!g_song.playing) return;
 
-    uint32_t bpm = g_patch.bpm < 60u ? 60u : (g_patch.bpm > 170u ? 170u : g_patch.bpm);
+    int32_t eff_bpm = (int32_t)g_patch.bpm + (g_user_seq_mode ? 0 : (int32_t)g_song.bpm_drift);
+    if (eff_bpm < 55) eff_bpm = 55;
+    if (eff_bpm > 175) eff_bpm = 175;
+    uint32_t bpm = (uint32_t)eff_bpm;
     uint32_t base_step = 661500u / bpm;
     int32_t swing_off = (int32_t)((base_step * (uint32_t)g_patch.swing) / 420u);
     uint32_t cur_len = (g_song.step & 1u) ? (base_step - (uint32_t)swing_off) : (base_step + (uint32_t)swing_off);
@@ -930,10 +994,16 @@ static void song_audio_tick(uint32_t n_frames)
     g_song.samp_acc -= cur_len;
     if (g_song.samp_acc > cur_len) g_song.samp_acc = 0u;
 
-    uint8_t st = (uint8_t)((g_song.step + 1u) & 15u);
+    uint8_t bsteps = (g_user_seq_mode || g_custom_prog_on || g_song.bar_steps < 12u || g_song.bar_steps > 20u)
+                   ? 16u : g_song.bar_steps;
+    uint8_t bpos = (uint8_t)(g_song.bar_step_pos + 1u);
+    if (bpos >= bsteps) bpos = 0u;
+    g_song.bar_step_pos = bpos;
+    /* Keep step index strictly 0..15 for all pattern tables; 5/4 tail (16..19) echoes beat 4 (12..15) */
+    uint8_t st = (bpos < 16u) ? bpos : (uint8_t)(bpos - 4u);
     g_song.step = st;
     uint8_t held_chord_bar = 0u;
-    if (st == 0u) {
+    if (bpos == 0u) {
         uint8_t old_ch = g_song.chord_idx;
         uint8_t old_pr = g_song.cur_prog_id;
         g_song.bar = (uint8_t)((g_song.bar + 1u) % 24u);
@@ -952,6 +1022,26 @@ static void song_audio_tick(uint32_t n_frames)
         else if (g_song.bar < 20u)   g_song.section = SEC_WALL;
         else                         g_song.section = SEC_HAZE;
 
+        /* Organic per-bar micro-variation on all preset & generated songs:
+         * BPM rubato, occasional time-signature slip, tremolo & distortion/cab drift */
+        uint32_t rv = song_rand();
+        if (!g_user_seq_mode) {
+            g_song.bpm_drift = (int8_t)song_drift_walk(g_song.bpm_drift, rv, 1, 4);
+            g_rand_fuzz_off    = song_drift_walk(g_rand_fuzz_off,    rv >> 3,  2, 8);
+            g_rand_cab_off     = song_drift_walk(g_rand_cab_off,     rv >> 6,  2, 6);
+            g_rand_trem_dp_off = song_drift_walk(g_rand_trem_dp_off, rv >> 9,  3, 10);
+            g_rand_trem_rt_off = song_drift_walk(g_rand_trem_rt_off, rv >> 12, 2, 8);
+            if (!g_custom_prog_on && g_song.bar > 0u) {
+                uint32_t ts = (rv >> 15) & 31u;
+                if (ts < 2u)      g_song.bar_steps = 12u; /* occasional 3/4 bar */
+                else if (ts < 4u) g_song.bar_steps = 14u; /* occasional 7/8 bar */
+                else if (ts < 6u) g_song.bar_steps = 20u; /* occasional 5/4 bar */
+                else              g_song.bar_steps = 16u; /* 4/4 home groove */
+            } else {
+                g_song.bar_steps = 16u;
+            }
+        }
+
         if (g_custom_prog_on) {
             /* User's custom 4-bar chord loop always steps cleanly bar-by-bar */
             g_song.chord_idx = (uint8_t)(g_song.bar & 3u);
@@ -965,12 +1055,8 @@ static void song_audio_tick(uint32_t n_frames)
             } else if (g_song.chord_bars == 2u && g_song.section != SEC_WALL) {
                 cb = 2u;
             }
-            if (fs == FORM_TWO_CHORD && g_song.section != SEC_WALL) {
-                /* Hypnotic 2-chord pendulum (A-B-A-B or A-A-B-B) before opening up in WALL */
-                g_song.chord_idx = (uint8_t)((g_song.bar / cb) & 1u);
-            } else {
-                g_song.chord_idx = (uint8_t)((g_song.bar / cb) & 3u);
-            }
+            uint8_t cmask = (fs == FORM_TWO_CHORD && g_song.section != SEC_WALL) ? 1u : 3u;
+            g_song.chord_idx = (uint8_t)((g_song.bar / cb) & cmask);
 
             if (fs == FORM_REPRISE) {
                 /* Return to main progression across Intro/Verse/Wall; brief Haze departure then home */
@@ -983,6 +1069,16 @@ static void song_audio_tick(uint32_t n_frames)
                 if (g_song.section == SEC_WALL)      g_song.cur_prog_id = wall_p;
                 else if (g_song.section == SEC_HAZE) g_song.cur_prog_id = (fs == FORM_TWO_CHORD) ? g_song.prog_verse : g_song.prog_bridge;
                 else                                 g_song.cur_prog_id = g_song.prog_verse;
+            }
+
+            /* Subtle chord-length variation: occasionally stretch a chord by +1 bar or advance 1 bar early */
+            if (!g_user_seq_mode && g_song.prev_chord_idx != 255u && g_song.cur_prog_id == old_pr) {
+                uint32_t cl = (rv >> 20) & 31u;
+                if (g_song.chord_idx != old_ch && cl < 6u) {
+                    g_song.chord_idx = old_ch; /* dreamy +1 bar chord hold */
+                } else if (g_song.chord_idx == old_ch && cl >= 28u) {
+                    g_song.chord_idx = (uint8_t)((old_ch + 1u) & cmask); /* subtle early chord push */
+                }
             }
         }
         if (g_song.prev_chord_idx != 255u && g_song.chord_idx == old_ch && g_song.cur_prog_id == old_pr)
@@ -1021,6 +1117,7 @@ static void song_audio_tick(uint32_t n_frames)
                 }
                 g_lead.note = (uint8_t)ln;
                 g_lead.target_inc = midi_to_inc(ln);
+                song_update_lead_harmony(ln, g_seq_backing, g_song.section);
                 g_lead.vel = (g_song.section == SEC_WALL) ? 118u : 106u;
                 g_lead.gate = 1u;
                 g_lead.trig = 1u;
@@ -1191,6 +1288,7 @@ static void song_audio_tick(uint32_t n_frames)
             uint32_t ln = (uint32_t)cell;
             g_lead.note = (uint8_t)ln;
             g_lead.target_inc = midi_to_inc(ln);
+            song_update_lead_harmony(ln, 1, sec);
             g_lead.vel = (sec == SEC_WALL) ? 118u : 104u;
             g_lead.gate = 1u;
             g_lead.trig = 1u;
@@ -1200,21 +1298,65 @@ static void song_audio_tick(uint32_t n_frames)
         } else if (lead_rest) {
             g_lead.gate = 0u;
         } else if (cell == LEAD_HOLD) {
-            /* Keep singing current note cleanly */
+            /* Keep singing current note cleanly; refresh harmony swell on section transitions */
+            g_lead.harm_lvl_tgt = (sec == SEC_WALL) ? 4096u : 1800u;
         } else if (cell >= 0) {
             /* Base register driven by g_patch.lead_oct: 0=Low (-1 Oct), 1=Mid (0), 2=High (+1 Oct) */
             uint32_t oct_base = (g_patch.lead_oct == 0u) ? 46u : (g_patch.lead_oct == 2u) ? 62u : 53u;
-            uint32_t base_l = oct_base + ((g_patch.root_key + (uint32_t)ch->root_off + 8u) % 12u);
-            uint32_t max_l  = (g_patch.lead_oct == 0u) ? 65u : (g_patch.lead_oct == 2u) ? 81u : 72u;
+            uint32_t min_l    = oct_base;
+            uint32_t max_l    = (g_patch.lead_oct == 0u) ? 65u : (g_patch.lead_oct == 2u) ? 81u : 72u;
+            uint32_t base_l   = oct_base + ((g_patch.root_key + (uint32_t)ch->root_off + 8u) % 12u);
             uint32_t tone_idx = (uint32_t)(cell & 3);
-            uint32_t ln = base_l + (uint32_t)ch->iv[tone_idx];
+            uint32_t ln       = base_l + (uint32_t)ch->iv[tone_idx];
             if (cell >= 4 && g_patch.lead_oct == 2u) ln += 12u; /* soaring octave lift on High (+1) only */
             while (ln > max_l) ln -= 12u;
+
+            /* Smooth Voice-Leading: prefer chord tones close to the previous sung note (common tones & stepwise motion!) */
+            uint32_t prev_n = g_lead.note;
+            if (prev_n >= 36u && prev_n <= 90u) {
+                int32_t best_score = 9999;
+                uint32_t best_n = ln;
+                uint32_t best_ti = tone_idx;
+                uint32_t ti;
+                for (ti = 0u; ti < 4u; ti++) {
+                    uint32_t cn = base_l + (uint32_t)ch->iv[ti];
+                    while (cn > max_l) cn -= 12u;
+                    while (cn < min_l) cn += 12u;
+                    /* Check both cn and cn-12 / cn+12 within vocal range */
+                    int32_t oct_s;
+                    for (oct_s = -12; oct_s <= 12; oct_s += 12) {
+                        int32_t cand = (int32_t)cn + oct_s;
+                        if (cand < (int32_t)min_l || cand > (int32_t)max_l) continue;
+                        int32_t dist = cand - (int32_t)prev_n;
+                        if (dist < 0) dist = -dist;
+                        /* Small bonus for matching the pattern's intended contour while strongly rewarding close steps */
+                        int32_t score = dist * 3 + (ti == tone_idx ? 0 : 4);
+                        if (score < best_score) {
+                            best_score = score;
+                            best_n = (uint32_t)cand;
+                            best_ti = ti;
+                        }
+                    }
+                }
+                ln = best_n;
+                tone_idx = best_ti;
+            }
+
+            /* Companion Chord-Tone Harmony Voice (3rd/5th/7th inside active chord, 3..9 st below main melody!) */
+            uint32_t h_ti = (tone_idx + 2u) & 3u;
+            uint32_t hn = base_l + (uint32_t)ch->iv[h_ti];
+            while (hn >= ln && hn > 40u) hn -= 12u;
+            while (hn + 10u < ln) hn += 12u;
+            if (hn == ln) hn = (ln > 45u) ? (ln - 5u) : (ln + 7u);
+
+            int same_legato = (g_lead.gate && g_lead.note == (uint8_t)ln);
             g_lead.note = (uint8_t)ln;
             g_lead.target_inc = midi_to_inc(ln);
+            g_lead.harm_target_inc = midi_to_inc(hn);
+            g_lead.harm_lvl_tgt = (sec == SEC_WALL) ? 4096u : 1800u;
             g_lead.vel = (sec == SEC_WALL) ? 116u : 94u;
             g_lead.gate = 1u;
-            g_lead.trig = 1u;
+            if (!same_legato) g_lead.trig = 1u;
         } else {
             g_lead.gate = 0u;
         }
@@ -1414,6 +1556,7 @@ static void gaze_live_key_on(uint32_t root_note, uint32_t vel)
             }
             g_lead.note = (uint8_t)rn;
             g_lead.target_inc = midi_to_inc(rn);
+            song_update_lead_harmony(rn, g_song.playing, g_song.section);
             g_lead.vel = (uint8_t)(vel > 127u ? 127u : vel);
             g_lead.gate = 1u;
             g_lead.trig = 1u;
@@ -1423,6 +1566,7 @@ static void gaze_live_key_on(uint32_t root_note, uint32_t vel)
     if (g_live_lead_mode) {
         g_lead.note = (uint8_t)root_note;
         g_lead.target_inc = midi_to_inc(root_note);
+        song_update_lead_harmony(root_note, g_song.playing, g_song.section);
         g_lead.vel = (uint8_t)(vel > 127u ? 127u : vel);
         g_lead.gate = 1u;
         g_lead.trig = 1u;

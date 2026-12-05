@@ -236,33 +236,33 @@ static const gaze_patch_t GAZE_PRESETS[GAZE_NPRESETS] = {
     /* 2: SOULHAZE — Crystalline Glass Bell (Mid) + Submerged cathedral drums */
     {"SOULHAZE",   STYLE_SOUVLAKI,  5, 42, 34, 74, 90,  52, 10, 68,  84, 82, 92, 72,  26, 64, 88, 82,  28, 36, 36,  72, 3, 62, 26,   94, 66, 62, 78,  7, 37,  58, 0, 0,  8,  84, 72, 1,  GTR_JAZZMASTER, REV_BLOOM,   78, 32, 32, TREM_PAN,  LEAD_BELL,  1, DKIT_SUBM},
     /* 3: ELSEWHERE — Warm psychedelic Tape Organ (Mid) + Driving Shoegaze kit */
-    {"ELSEWHERE",  STYLE_NOWHERE,   1, 32, 68, 72, 66,  42, 18, 72,  58, 44, 62, 18,   6, 46, 78, 52,  42, 24, 22,  52, 3, 48, 52,  132, 84, 82, 62,  9, 41,  32, 0, 0,  6,  86, 82, 1,  GTR_RICK12,     REV_SPX90,   54, 14, 52, TREM_TRI,  LEAD_REED,  1, DKIT_STD},
+    {"ELSEWHERE",  STYLE_NOWHERE,   1, 32, 68, 72, 66,  42, 18, 72,  58, 44, 62, 18,   6, 46, 78, 52,  42, 24, 22,  52, 3, 48, 52,  122, 84, 82, 62,  9, 41,  32, 0, 0,  6,  86, 82, 1,  GTR_RICK12,     REV_SPX90,   54, 14, 52, TREM_TRI,  LEAD_REED,  1, DKIT_STD},
     /* 4: SOMEWHEN — Deep bowed cello (Low -1) + Submerged distant heartbeat */
     {"SOMEWHEN",   STYLE_SOMETIMES, 4, 68, 84, 42, 84,  82, 24, 34,  56, 52, 78, 22,  24, 66, 92, 78,  22, 48, 68,  78, 1, 36, 64,   80, 58, 56, 70,  4, 53,  62, 0, 0, 10,  90, 84, 0,  GTR_ACOUSTIC,   REV_BLOOM,   84, 22, 24, TREM_SINE, LEAD_CELLO, 0, DKIT_SUBM},
     /* 5: BLACKGAZE — Soaring EBow guitar (High +1) + Driving Shoegaze kit */
-    {"BLACKGAZE",  STYLE_BLACKGAZE, 0, 38, 88, 68, 86,  64, 44, 58,  52, 56, 88, 64,   8, 50, 90, 74,  52, 28, 26,  64, 3, 66, 74,  142, 90, 80, 76,  5, 67,  24, 0, 4,  0,  88, 78, 0,  GTR_JAGUAR,     REV_SPX90,   68, 26, 76, TREM_TRI,  LEAD_EBOW,  2, DKIT_STD},
+    {"BLACKGAZE",  STYLE_BLACKGAZE, 0, 38, 88, 68, 86,  64, 44, 58,  52, 56, 88, 64,   8, 50, 90, 74,  52, 28, 26,  64, 3, 66, 74,  132, 90, 80, 76,  5, 67,  24, 0, 4,  0,  88, 78, 0,  GTR_JAGUAR,     REV_SPX90,   68, 26, 76, TREM_TRI,  LEAD_EBOW,  2, DKIT_STD},
     /* 6: DRIFTCLOUD — Deep bowed cello cloud (Low -1) + Tambourine/Shaker haze */
     {"DRIFTCLOUD", STYLE_AMBIENT,   7, 58, 46, 66, 96,  94, 12, 44,  76, 74, 96, 68,  68, 74, 94, 94,  16, 46, 72,  82, 2, 58, 28,   66, 44, 42, 68,  1, 79,  84, 0, 0,  0,  92, 54, 0,  GTR_JAZZMASTER, REV_BACKGRN, 96, 44, 18, TREM_PAN,  LEAD_CELLO, 0, DKIT_TAMB},
     /* 7: NEOGAZE — Swooning Glide Guitar lead (Mid) + Shoegaze kit */
-    {"NEOGAZE",    STYLE_NUGAZE,    3, 52, 76, 64, 76,  58, 30, 62,  72, 68, 74, 38,  10, 54, 82, 62,  38, 40, 48,  84, 3, 52, 56,  126, 80, 82, 74,  5, 89,  38, 0, 0, 14,  86, 82, 0,  GTR_TELE,       REV_SPX90,   62, 16, 48, TREM_SINE, LEAD_GLIDE, 1, DKIT_STD},
+    {"NEOGAZE",    STYLE_NUGAZE,    3, 52, 76, 64, 76,  58, 30, 62,  72, 68, 74, 38,  10, 54, 82, 62,  38, 40, 48,  84, 3, 52, 56,  116, 80, 82, 74,  5, 89,  38, 0, 0, 14,  86, 82, 0,  GTR_TELE,       REV_SPX90,   62, 16, 48, TREM_SINE, LEAD_GLIDE, 1, DKIT_STD},
 
     /* 8..15: Alternate Shoegaze Voicings */
     /* 8: WHILE ASLP — Warm alto Dream Vox (Mid) + Tape Loop drums */
-    {"WHILE ASLP", STYLE_LOVELESS,  2, 82, 80, 60, 84,  80, 40, 50,  72, 50, 74, 32,  12, 56, 88, 68,  38, 60, 44,  70, 3, 54, 60,  122, 80, 78, 74,  2, 17,  44, 0, 0, 10,  86, 82, 0,  GTR_JAZZMASTER, REV_SPX90,   74, 24, 42, TREM_SINE, LEAD_VOX,   1, DKIT_TAPE},
+    {"WHILE ASLP", STYLE_LOVELESS,  2, 82, 80, 60, 84,  80, 40, 50,  72, 50, 74, 32,  12, 56, 88, 68,  38, 60, 44,  70, 3, 54, 60,  112, 80, 78, 74,  2, 17,  44, 0, 0, 10,  86, 82, 0,  GTR_JAZZMASTER, REV_SPX90,   74, 24, 42, TREM_SINE, LEAD_VOX,   1, DKIT_TAPE},
     /* 9: FROM HERE — Submerged alto Dream Vox (Low -1) + Tambourine & Shaker haze! */
     {"FROM HERE",  STYLE_LOVELESS,  6, 92, 86, 48, 94,  96, 48, 40,  78, 60, 86, 34,  34, 68, 94, 86,  24, 74, 62,  80, 1, 46, 66,   88, 64, 64, 62,  6, 29,  74, 0, 0, 18,  90, 76, 0,  GTR_JAZZMASTER, REV_BACKGRN, 94, 36, 28, TREM_PAN,  LEAD_VOX,   0, DKIT_TAMB},
     /* 10: ALYSIA — Breathy Mellotron Flute (Mid) + Submerged cathedral drums */
     {"ALYSIA",     STYLE_SOUVLAKI,  5, 36, 28, 78, 86,  44,  6, 74,  88, 80, 88, 56,  18, 60, 84, 76,  30, 32, 30,  64, 3, 60, 20,  102, 72, 68, 68,  9, 43,  50, 0, 0,  8,  84, 76, 1,  GTR_RICK12,     REV_BLOOM,   70, 28, 34, TREM_SINE, LEAD_FLUTE, 1, DKIT_SUBM},
     /* 11: MIST TRAIL — Shimmering Glass Bell (Mid) + Shoegaze kit */
-    {"MIST TRAIL", STYLE_NOWHERE,   1, 28, 58, 76, 72,  42, 14, 76,  68, 54, 70, 28,   8, 48, 80, 58,  40, 26, 24,  58, 3, 52, 42,  128, 82, 80, 60,  4, 47,  36, 0, 0,  6,  84, 80, 1,  GTR_RICK12,     REV_SPX90,   58, 20, 44, TREM_TRI,  LEAD_BELL,  1, DKIT_STD},
+    {"MIST TRAIL", STYLE_NOWHERE,   1, 28, 58, 76, 72,  42, 14, 76,  68, 54, 70, 28,   8, 48, 80, 58,  40, 26, 24,  58, 3, 52, 42,  118, 82, 80, 60,  4, 47,  36, 0, 0,  6,  84, 80, 1,  GTR_RICK12,     REV_SPX90,   58, 20, 44, TREM_TRI,  LEAD_BELL,  1, DKIT_STD},
     /* 12: SUNDRENCH — Singing EBow guitar (Mid) + Shoegaze kit */
-    {"SUNDRENCH",  STYLE_BLACKGAZE, 2, 44, 86, 74, 88,  68, 38, 64,  62, 62, 92, 74,   8, 52, 92, 78,  48, 30, 28,  72, 3, 72, 68,  148, 92, 84, 72,  7, 61,  22, 0, 4,  0,  88, 76, 0,  GTR_JAGUAR,     REV_BLOOM,   72, 22, 72, TREM_TRI,  LEAD_EBOW,  1, DKIT_STD},
+    {"SUNDRENCH",  STYLE_BLACKGAZE, 2, 44, 86, 74, 88,  68, 38, 64,  62, 62, 92, 74,   8, 52, 92, 78,  48, 30, 28,  72, 3, 72, 68,  138, 92, 84, 72,  7, 61,  22, 0, 4,  0,  88, 76, 0,  GTR_JAGUAR,     REV_BLOOM,   72, 22, 72, TREM_TRI,  LEAD_EBOW,  1, DKIT_STD},
     /* 13: HALO VEGA — Ethereal Glass Bell (+1) + Tambourine/Shaker haze */
     {"HALO VEGA",  STYLE_SOUVLAKI,  7, 46, 24, 84, 92,  48,  8, 78,  94, 78, 94, 80,  22, 62, 88, 84,  34, 42, 38,  76, 4, 76, 18,  108, 74, 66, 72, 11, 71,  54, 0, 0, 12,  82, 74, 1,  GTR_RICK12,     REV_BLOOM,   82, 42, 36, TREM_PAN,  LEAD_BELL,  2, DKIT_TAMB},
     /* 14: SWIRL HAZE — Lush Swooning Glide Guitar lead (Mid) + Submerged distant drums */
     {"SWIRL HAZE", STYLE_SOMETIMES, 0, 48, 86, 56, 86,  82, 28, 42,  64, 58, 82, 26,  18, 62, 90, 76,  24, 24, 36,  84, 1, 44, 72,   98, 72, 72, 58,  2, 83,  28, 0, 0,  8,  90, 84, 0,  GTR_JAZZMASTER, REV_BLOOM,   84, 26, 30, TREM_SINE, LEAD_GLIDE, 1, DKIT_SUBM},
     /* 15: ALL U NEED — Vacuum-Glide Fuzz Lead (Mid 0) + Tape Loop drums */
-    {"ALL U NEED", STYLE_LOVELESS,  3, 78, 84, 66, 82,  76, 46, 54,  66, 46, 72, 30,  10, 54, 86, 64,  44, 56, 40,  68, 3, 56, 62,  136, 86, 84, 70,  9, 97,  36, 0, 0, 10,  88, 82, 0,  GTR_JAGUAR,     REV_SPX90,   68, 48, 64, TREM_CHOP, LEAD_FUZZG, 1, DKIT_TAPE},
+    {"ALL U NEED", STYLE_LOVELESS,  3, 78, 84, 66, 82,  76, 46, 54,  66, 46, 72, 30,  10, 54, 86, 64,  44, 56, 40,  68, 3, 56, 62,  126, 86, 84, 70,  9, 97,  36, 0, 0, 10,  88, 82, 0,  GTR_JAGUAR,     REV_SPX90,   68, 48, 64, TREM_CHOP, LEAD_FUZZG, 1, DKIT_TAPE},
 };
 
 /* ---- Guitar-authentic Shoegaze Chord Voicings ----
@@ -397,9 +397,9 @@ static const gaze_preset_song_t GAZE_PRESET_SONGS[GAZE_NSONGS] = {
         {0,0,0,0, 120,0,0,0, 0,0,0,0, 124,0,0,66},
         {215,0,78,0, 82,0,78,0, 96,0,78,0, 84,0,78,0}
     },
-    /* 1: CRIMSON DOZE — euphoric chromatic-mediant wall (D, 122 BPM, full strum) */
+    /* 1: CRIMSON DOZE — euphoric chromatic-mediant wall (D, 112 BPM, full strum) */
     {
-        "CRIMSON DOZE", 8, 122, 2, 1, 0, 7, PICK_WALL, 1,
+        "CRIMSON DOZE", 8, 112, 2, 1, 0, 7, PICK_WALL, 1,
         {3,0,1,2, 3,0,2,0, 3,0,1,2, 1,0,2,0},
         {1,0,1,0, 1,0,2,0, 1,0,1,0, 1,0,3,0},
         {3,10,2,10, 1,10,10,-1, 2,10,3,10, 2,10,1,10},
@@ -437,9 +437,9 @@ static const gaze_preset_song_t GAZE_PRESET_SONGS[GAZE_NSONGS] = {
         {0,0,0,0, 106,0,0,0, 0,0,0,0, 112,0,0,0},
         {195,0,66,0, 70,0,66,0, 74,0,66,0, 70,0,66,0}
     },
-    /* 5: MIST TRAIL — bright 12-string jangle-fuzz rush (A, 132 BPM, jangle arp -> wall) */
+    /* 5: MIST TRAIL — bright 12-string jangle-fuzz rush (A, 122 BPM, jangle arp -> wall) */
     {
-        "MIST TRAIL", 3, 132, 9, 8, 9, 6, PICK_ARP_UP, 1,
+        "MIST TRAIL", 3, 122, 9, 8, 9, 6, PICK_ARP_UP, 1,
         {3,0,1,0, 2,0,1,0, 3,0,2,0, 1,0,2,0},
         {1,0,1,0, 1,0,1,0, 1,0,1,0, 3,0,1,0},
         {1,10,2,10, 3,10,2,10, -1,-1,3,10, 2,10,1,10},
@@ -457,9 +457,9 @@ static const gaze_preset_song_t GAZE_PRESET_SONGS[GAZE_NSONGS] = {
         {0,0,0,0, 0,0,0,0, 116,0,0,0, 0,0,0,0},
         {188,0,0,0, 68,0,0,0, 72,0,0,0, 68,0,0,0}
     },
-    /* 7: SUNLIT ABYSS — euphoric post-blackgaze wall (F, 144 BPM, driving power->wall) */
+    /* 7: SUNLIT ABYSS — euphoric post-blackgaze wall (F, 134 BPM, driving power->wall) */
     {
-        "SUNLIT ABYSS", 5, 144, 5, 12, 13, 15, PICK_POWER, 1,
+        "SUNLIT ABYSS", 5, 134, 5, 12, 13, 15, PICK_POWER, 1,
         {3,0,0,0, 1,0,0,0, 3,0,0,0, 1,0,0,0},
         {1,0,1,0, 1,0,1,0, 1,0,1,0, 1,0,1,0},
         {3,10,2,10, 3,10,1,10, 2,10,3,10, 2,10,1,10},
@@ -477,9 +477,9 @@ static const gaze_preset_song_t GAZE_PRESET_SONGS[GAZE_NSONGS] = {
         {0,0,0,0, 110,0,0,0, 0,0,0,0, 114,0,0,0},
         {196,0,62,0, 68,0,62,0, 74,0,62,0, 68,0,62,0}
     },
-    /* 9: SUGAR BLUR — fast breathless octave-fuzz & choppy tremolo rush (A, 138 BPM) */
+    /* 9: SUGAR BLUR — fast breathless octave-fuzz & choppy tremolo rush (A, 128 BPM) */
     {
-        "SUGAR BLUR", 15, 138, 9, 0, 2, 1, PICK_POWER, 1,
+        "SUGAR BLUR", 15, 128, 9, 0, 2, 1, PICK_POWER, 1,
         {3,0,2,0, 1,0,2,0, 3,0,2,0, 1,0,2,0},
         {1,0,1,0, 1,0,1,0, 1,0,1,0, 2,0,3,0},
         {3,10,3,2, 1,10,-1,-1, 2,10,3,10, 2,10,1,-1},
