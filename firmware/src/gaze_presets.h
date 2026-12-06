@@ -111,22 +111,24 @@ static const char *const LEAD_OCT_NAMES[3] = {
     "LOW -1", "MID 0", "HI +1"
 };
 
-/* 6 Shoegaze Percussion Styles (0..3 classic preserved untouched + 4..5 acoustic room & bronze upgrades) */
+/* 8 Shoegaze Percussion Styles (0..3 classic + 4..5 acoustic + 6..7 prominent wall kits) */
 enum {
-    DKIT_STD   = 0,  /* Full balanced shoegaze kit (kick, dual-body snare, toms, cymbals) */
-    DKIT_TAPE  = 1,  /* Lo-fi 1991 sampled tape loop: muffled 2.8 kHz kit + heavy wash + 16th tambourine */
-    DKIT_TAMB  = 2,  /* Percussion-only haze: airy tambourine, brushed shaker & soft distant pulse (no rock backbeat!) */
-    DKIT_SUBM  = 3,  /* Ultra-distant cathedral/warehouse drums: pulled back dry, drenched in FDN hall */
-    DKIT_ROOM  = 4,  /* 90s Live Room acoustic kit: felt-beater kick, pitch-drop snare, bronze metallic hats/cymbals */
-    DKIT_BRUSH = 5,  /* Bronze Wash atmospheric kit: deep pitch-drop snare, long shimmering bronze cymbals & hall wash */
-    DKIT_NMODES = 6
+    DKIT_STD    = 0,  /* Full balanced shoegaze kit (kick, dual-body snare, toms, cymbals) */
+    DKIT_TAPE   = 1,  /* Lo-fi 1991 sampled tape loop: muffled 2.8 kHz kit + heavy wash + 16th tambourine */
+    DKIT_TAMB   = 2,  /* Percussion-only haze: airy tambourine, brushed shaker & soft distant pulse (no rock backbeat!) */
+    DKIT_SUBM   = 3,  /* Ultra-distant cathedral/warehouse drums: pulled back dry, drenched in FDN hall */
+    DKIT_ROOM   = 4,  /* 90s Live Room acoustic kit: felt-beater kick, pitch-drop snare, bronze metallic hats/cymbals */
+    DKIT_BRUSH  = 5,  /* Bronze Wash atmospheric kit: deep pitch-drop snare, long shimmering bronze cymbals & hall wash */
+    DKIT_SLAM    = 6,  /* Slam Room: spacious half-time stairwell boom groove, 26" kick, beat-3 snare bloom & tom swells */
+    DKIT_THUNDER = 7,  /* Thunder Wall: relentless booming motorik tom-wall, heavy 26" kick & diffused boom chamber */
+    DKIT_NMODES  = 8
 };
 
 static const char *const DKIT_NAMES[DKIT_NMODES] = {
-    "SHOEGAZE", "TAPE LOOP", "TAMB+SHKR", "SUBMERGED", "LIVE ROOM", "BRONZE WASH"
+    "SHOEGAZE", "TAPE LOOP", "TAMB+SHKR", "SUBMERGED", "LIVE ROOM", "BRONZE WASH", "SLAM ROOM", "THUNDER WLL"
 };
 static const char *const DKIT_SHORT[DKIT_NMODES] = {
-    "KIT", "TAPE", "TAMB", "SUBM", "ROOM", "BRNZ"
+    "KIT", "TAPE", "TAMB", "SUBM", "ROOM", "BRNZ", "SLAM", "THDR"
 };
 
 /* Complete editable patch (all params 0..100 unless noted) */
@@ -193,9 +195,9 @@ typedef struct {
     uint8_t trem_shape;     /* 0..3 TREM_SINE / TRI / CHOP / PAN */
 
     /* Lead Instrument, Pitch Register & Percussion Character */
-    uint8_t lead_voice;     /* 0..5 LEAD_VOX..LEAD_CELLO */
+    uint8_t lead_voice;     /* 0..7 LEAD_VOX..LEAD_GLIDE */
     uint8_t lead_oct;       /* 0 = Low (-1 Oct), 1 = Mid (0), 2 = High (+1 Oct) */
-    uint8_t drum_kit;       /* 0..3 DKIT_STD / DKIT_TAPE / DKIT_TAMB / DKIT_SUBM */
+    uint8_t drum_kit;       /* 0..7 DKIT_STD..DKIT_THUNDER */
 } gaze_patch_t;
 
 /* OP2 ratio multipliers in Q4 (16 = 1.0x): 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 7.0 */
@@ -227,42 +229,42 @@ static const char *const ARP_MODE_NAMES[ARP_NMODES] = {
     "OFF", "UP", "DOWN", "DRIFT", "TREM"
 };
 
-/* 16 curated factory shoegaze presets (diverse lead voices, registers & percussion characters) */
+/* 16 curated factory shoegaze presets (diverse lead voices, registers & all 8 percussion characters) */
 static const gaze_patch_t GAZE_PRESETS[GAZE_NPRESETS] = {
-    /* 0: LOVELORN — Vacuum-glide Fuzz Lead guitar (Mid) + Lo-fi Tape Loop drums */
+    /* 0: LOVELORN — Velvet Oh vocal (Mid) + Lo-fi Tape Loop drums */
     {"LOVELORN",   STYLE_LOVELESS,  2, 74, 78, 56, 82,  76, 36, 46,  68, 48, 72, 26,  14, 58, 86, 68,  34, 52, 42,  66, 3, 44, 58,  118, 76, 74, 72,  4, 11,  48, 0, 0, 12,  86, 80, 0,  GTR_JAZZMASTER, REV_SPX90,   72, 18, 38, TREM_SINE, LEAD_FUZZG, 1, DKIT_TAPE},
-    /* 1: SWOON-DUB — Mellotron tape-flute (Mid) + Tape Loop + 16th tambourine */
+    /* 1: SWOON-DUB — Haze Aah vocal (Mid) + Tape Loop + 16th tambourine */
     {"SWOON-DUB",  STYLE_SOON_DUB,  3, 62, 64, 62, 78,  68, 22, 56,  86, 64, 66, 30,  10, 52, 82, 60,  46, 44, 34,  58, 1, 50, 44,  112, 82, 84, 82,  2, 23,  42, 0, 0, 56,  82, 86, 0,  GTR_JAZZMASTER, REV_BLOOM,   66, 38, 46, TREM_PAN,  LEAD_FLUTE, 1, DKIT_TAPE},
-    /* 2: SOULHAZE — Crystalline Glass Bell (Mid) + Submerged cathedral drums */
+    /* 2: SOULHAZE — Angel Vox (Mid) + Submerged cathedral drums */
     {"SOULHAZE",   STYLE_SOUVLAKI,  5, 42, 34, 74, 90,  52, 10, 68,  84, 82, 92, 72,  26, 64, 88, 82,  28, 36, 36,  72, 3, 62, 26,   94, 66, 62, 78,  7, 37,  58, 0, 0,  8,  84, 72, 1,  GTR_JAZZMASTER, REV_BLOOM,   78, 32, 32, TREM_PAN,  LEAD_BELL,  1, DKIT_SUBM},
-    /* 3: ELSEWHERE — Warm psychedelic Tape Organ (Mid) + Driving Shoegaze kit */
-    {"ELSEWHERE",  STYLE_NOWHERE,   1, 32, 68, 72, 66,  42, 18, 72,  58, 44, 62, 18,   6, 46, 78, 52,  42, 24, 22,  52, 3, 48, 52,  122, 84, 82, 62,  9, 41,  32, 0, 0,  6,  86, 82, 1,  GTR_RICK12,     REV_SPX90,   54, 14, 52, TREM_TRI,  LEAD_REED,  1, DKIT_STD},
-    /* 4: SOMEWHEN — Deep bowed cello (Low -1) + Submerged distant heartbeat */
+    /* 3: ELSEWHERE — Soft Hum vocal (Mid) + 90s Live Room acoustic kit (paired w/ P6 MIST TRAIL) */
+    {"ELSEWHERE",  STYLE_NOWHERE,   1, 32, 68, 72, 66,  42, 18, 72,  58, 44, 62, 18,   6, 46, 78, 52,  42, 24, 22,  52, 3, 48, 52,  122, 84, 82, 62,  9, 41,  32, 0, 0,  6,  86, 82, 1,  GTR_RICK12,     REV_SPX90,   54, 14, 52, TREM_TRI,  LEAD_REED,  1, DKIT_ROOM},
+    /* 4: SOMEWHEN — Dusk Vox baritone (Low -1) + Submerged distant heartbeat */
     {"SOMEWHEN",   STYLE_SOMETIMES, 4, 68, 84, 42, 84,  82, 24, 34,  56, 52, 78, 22,  24, 66, 92, 78,  22, 48, 68,  78, 1, 36, 64,   80, 58, 56, 70,  4, 53,  62, 0, 0, 10,  90, 84, 0,  GTR_ACOUSTIC,   REV_BLOOM,   84, 22, 24, TREM_SINE, LEAD_CELLO, 0, DKIT_SUBM},
-    /* 5: BLACKGAZE — Soaring EBow guitar (High +1) + Driving Shoegaze kit */
-    {"BLACKGAZE",  STYLE_BLACKGAZE, 0, 38, 88, 68, 86,  64, 44, 58,  52, 56, 88, 64,   8, 50, 90, 74,  52, 28, 26,  64, 3, 66, 74,  132, 90, 80, 76,  5, 67,  24, 0, 4,  0,  88, 78, 0,  GTR_JAGUAR,     REV_SPX90,   68, 26, 76, TREM_TRI,  LEAD_EBOW,  2, DKIT_STD},
-    /* 6: DRIFTCLOUD — Deep bowed cello cloud (Low -1) + Tambourine/Shaker haze */
+    /* 5: BLACKGAZE — Soaring Choir Ahh (High +1) + Booming Thunder Wall drums (paired w/ P8 SUNLIT ABYSS) */
+    {"BLACKGAZE",  STYLE_BLACKGAZE, 0, 38, 88, 68, 86,  64, 44, 58,  52, 56, 88, 64,   8, 50, 90, 74,  52, 28, 26,  64, 3, 66, 74,  132, 90, 80, 76,  5, 67,  24, 0, 4,  0,  88, 78, 0,  GTR_JAGUAR,     REV_SPX90,   68, 26, 76, TREM_TRI,  LEAD_EBOW,  2, DKIT_THUNDER},
+    /* 6: DRIFTCLOUD — Dusk Vox cloud (Low -1) + Tambourine/Shaker haze */
     {"DRIFTCLOUD", STYLE_AMBIENT,   7, 58, 46, 66, 96,  94, 12, 44,  76, 74, 96, 68,  68, 74, 94, 94,  16, 46, 72,  82, 2, 58, 28,   66, 44, 42, 68,  1, 79,  84, 0, 0,  0,  92, 54, 0,  GTR_JAZZMASTER, REV_BACKGRN, 96, 44, 18, TREM_PAN,  LEAD_CELLO, 0, DKIT_TAMB},
-    /* 7: NEOGAZE — Swooning Glide Guitar lead (Mid) + Shoegaze kit */
+    /* 7: NEOGAZE — Sigh Echo vocal (Mid) + Shoegaze kit */
     {"NEOGAZE",    STYLE_NUGAZE,    3, 52, 76, 64, 76,  58, 30, 62,  72, 68, 74, 38,  10, 54, 82, 62,  38, 40, 48,  84, 3, 52, 56,  116, 80, 82, 74,  5, 89,  38, 0, 0, 14,  86, 82, 0,  GTR_TELE,       REV_SPX90,   62, 16, 48, TREM_SINE, LEAD_GLIDE, 1, DKIT_STD},
 
     /* 8..15: Alternate Shoegaze Voicings */
-    /* 8: WHILE ASLP — Warm alto Dream Vox (Mid) + Tape Loop drums */
+    /* 8: WHILE ASLP — Warm alto Dream Ooh (Mid) + Tape Loop drums */
     {"WHILE ASLP", STYLE_LOVELESS,  2, 82, 80, 60, 84,  80, 40, 50,  72, 50, 74, 32,  12, 56, 88, 68,  38, 60, 44,  70, 3, 54, 60,  112, 80, 78, 74,  2, 17,  44, 0, 0, 10,  86, 82, 0,  GTR_JAZZMASTER, REV_SPX90,   74, 24, 42, TREM_SINE, LEAD_VOX,   1, DKIT_TAPE},
-    /* 9: FROM HERE — Submerged alto Dream Vox (Low -1) + Tambourine & Shaker haze! */
+    /* 9: FROM HERE — Submerged alto Dream Ooh (Low -1) + Tambourine & Shaker haze */
     {"FROM HERE",  STYLE_LOVELESS,  6, 92, 86, 48, 94,  96, 48, 40,  78, 60, 86, 34,  34, 68, 94, 86,  24, 74, 62,  80, 1, 46, 66,   88, 64, 64, 62,  6, 29,  74, 0, 0, 18,  90, 76, 0,  GTR_JAZZMASTER, REV_BACKGRN, 94, 36, 28, TREM_PAN,  LEAD_VOX,   0, DKIT_TAMB},
-    /* 10: ALYSIA — Breathy Mellotron Flute (Mid) + Submerged cathedral drums */
-    {"ALYSIA",     STYLE_SOUVLAKI,  5, 36, 28, 78, 86,  44,  6, 74,  88, 80, 88, 56,  18, 60, 84, 76,  30, 32, 30,  64, 3, 60, 20,  102, 72, 68, 68,  9, 43,  50, 0, 0,  8,  84, 76, 1,  GTR_RICK12,     REV_BLOOM,   70, 28, 34, TREM_SINE, LEAD_FLUTE, 1, DKIT_SUBM},
-    /* 11: MIST TRAIL — Shimmering Glass Bell (Mid) + Shoegaze kit */
-    {"MIST TRAIL", STYLE_NOWHERE,   1, 28, 58, 76, 72,  42, 14, 76,  68, 54, 70, 28,   8, 48, 80, 58,  40, 26, 24,  58, 3, 52, 42,  118, 82, 80, 60,  4, 47,  36, 0, 0,  6,  84, 80, 1,  GTR_RICK12,     REV_SPX90,   58, 20, 44, TREM_TRI,  LEAD_BELL,  1, DKIT_STD},
-    /* 12: SUNDRENCH — Singing EBow guitar (Mid) + Shoegaze kit */
+    /* 10: ALYSIA — Breathy Haze Aah (Mid) + Shimmering Bronze Wash kit */
+    {"ALYSIA",     STYLE_SOUVLAKI,  5, 36, 28, 78, 86,  44,  6, 74,  88, 80, 88, 56,  18, 60, 84, 76,  30, 32, 30,  64, 3, 60, 20,  102, 72, 68, 68,  9, 43,  50, 0, 0,  8,  84, 76, 1,  GTR_RICK12,     REV_BLOOM,   70, 28, 34, TREM_SINE, LEAD_FLUTE, 1, DKIT_BRUSH},
+    /* 11: MIST TRAIL — Angel Vox (Mid) + 90s Live Room acoustic kit */
+    {"MIST TRAIL", STYLE_NOWHERE,   1, 28, 58, 76, 72,  42, 14, 76,  68, 54, 70, 28,   8, 48, 80, 58,  40, 26, 24,  58, 3, 52, 42,  118, 82, 80, 60,  4, 47,  36, 0, 0,  6,  84, 80, 1,  GTR_RICK12,     REV_SPX90,   58, 20, 44, TREM_TRI,  LEAD_BELL,  1, DKIT_ROOM},
+    /* 12: SUNDRENCH — Singing Choir Ahh (Mid) + Shoegaze kit */
     {"SUNDRENCH",  STYLE_BLACKGAZE, 2, 44, 86, 74, 88,  68, 38, 64,  62, 62, 92, 74,   8, 52, 92, 78,  48, 30, 28,  72, 3, 72, 68,  138, 92, 84, 72,  7, 61,  22, 0, 4,  0,  88, 76, 0,  GTR_JAGUAR,     REV_BLOOM,   72, 22, 72, TREM_TRI,  LEAD_EBOW,  1, DKIT_STD},
-    /* 13: HALO VEGA — Ethereal Glass Bell (+1) + Tambourine/Shaker haze */
+    /* 13: HALO VEGA — Ethereal Angel Vox (+1) + Tambourine/Shaker haze */
     {"HALO VEGA",  STYLE_SOUVLAKI,  7, 46, 24, 84, 92,  48,  8, 78,  94, 78, 94, 80,  22, 62, 88, 84,  34, 42, 38,  76, 4, 76, 18,  108, 74, 66, 72, 11, 71,  54, 0, 0, 12,  82, 74, 1,  GTR_RICK12,     REV_BLOOM,   82, 42, 36, TREM_PAN,  LEAD_BELL,  2, DKIT_TAMB},
-    /* 14: SWIRL HAZE — Lush Swooning Glide Guitar lead (Mid) + Submerged distant drums */
-    {"SWIRL HAZE", STYLE_SOMETIMES, 0, 48, 86, 56, 86,  82, 28, 42,  64, 58, 82, 26,  18, 62, 90, 76,  24, 24, 36,  84, 1, 44, 72,   98, 72, 72, 58,  2, 83,  28, 0, 0,  8,  90, 84, 0,  GTR_JAZZMASTER, REV_BLOOM,   84, 26, 30, TREM_SINE, LEAD_GLIDE, 1, DKIT_SUBM},
-    /* 15: ALL U NEED — Vacuum-Glide Fuzz Lead (Mid 0) + Tape Loop drums */
-    {"ALL U NEED", STYLE_LOVELESS,  3, 78, 84, 66, 82,  76, 46, 54,  66, 46, 72, 30,  10, 54, 86, 64,  44, 56, 40,  68, 3, 56, 62,  126, 86, 84, 70,  9, 97,  36, 0, 0, 10,  88, 82, 0,  GTR_JAGUAR,     REV_SPX90,   68, 48, 64, TREM_CHOP, LEAD_FUZZG, 1, DKIT_TAPE},
+    /* 14: SWIRL HAZE — Lush Sigh Echo (Mid) + Spacious Half-Time Slam Room boom (paired w/ P12 SOFT TREMOR) */
+    {"SWIRL HAZE", STYLE_SOMETIMES, 0, 48, 86, 56, 86,  82, 28, 42,  64, 58, 82, 26,  18, 62, 90, 76,  24, 24, 36,  84, 1, 44, 72,   98, 72, 72, 58,  2, 83,  28, 0, 0,  8,  90, 84, 0,  GTR_JAZZMASTER, REV_BLOOM,   84, 26, 30, TREM_SINE, LEAD_GLIDE, 1, DKIT_SLAM},
+    /* 15: ALL U NEED — Velvet Oh vocal (Mid) + Booming Thunder Wall drums (paired w/ P10 SUGAR BLUR) */
+    {"ALL U NEED", STYLE_LOVELESS,  3, 78, 84, 66, 82,  76, 46, 54,  66, 46, 72, 30,  10, 54, 86, 64,  44, 56, 40,  68, 3, 56, 62,  126, 86, 84, 70,  9, 97,  36, 0, 0, 10,  88, 82, 0,  GTR_JAGUAR,     REV_SPX90,   68, 48, 64, TREM_CHOP, LEAD_FUZZG, 1, DKIT_THUNDER},
 };
 
 /* ---- Guitar-authentic Shoegaze Chord Voicings ----

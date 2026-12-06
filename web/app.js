@@ -414,7 +414,7 @@ registerProcessor('gaze-audio-worklet', GazeAudioWorklet);
   const SCENE_NAMES = ['AUTO FORM', 'VERSE', 'WALL!', 'BRIDGE'];
   const LEAD_VOICE_NAMES = ['DREAM OOH', 'HAZE AAH', 'CHOIR AHH', 'ANGEL VOX', 'SOFT HUM', 'DUSK VOX', 'VELVET OH', 'SIGH ECHO'];
   const LEAD_OCT_NAMES = ['LOW -1', 'MID 0', 'HIGH +1'];
-  const DKIT_NAMES = ['SHOEGAZE KIT', 'TAPE LOOP', 'TAMB + SHAKER', 'SUBMERGED', 'LIVE ROOM', 'BRONZE WASH'];
+  const DKIT_NAMES = ['SHOEGAZE KIT', 'TAPE LOOP', 'TAMB + SHAKER', 'SUBMERGED', 'LIVE ROOM', 'BRONZE WASH', 'SLAM ROOM', 'THUNDER WALL'];
   const dkitVal = document.getElementById('dkit-val');
   const dkitChipEls = Array.from(document.querySelectorAll('#dkit-chips .chip')).map(el => ({
     el, v: Number(el.dataset.dkit)
@@ -1712,7 +1712,7 @@ registerProcessor('gaze-audio-worklet', GazeAudioWorklet);
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'gaze-fm1-0.6-beta.fwsc';
+      a.download = 'gaze-fm1-0.7-beta.fwsc';
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 4000);
     };

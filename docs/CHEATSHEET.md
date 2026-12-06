@@ -1,4 +1,4 @@
-# GAZE-1 v0.6 beta — 1-Page Cheat Sheet
+# GAZE-1 v0.7 beta — 1-Page Cheat Sheet
 
 ## FM-1 Hardware Pages & 4 Knobs
 
@@ -14,7 +14,7 @@
 | **ENV** | `ENV` | `ATK` | `DEC` | `SUS` | `REL` |
 | **LFO** | `LFO` | `RATE` | `DEPTH` | `OP2` (Mod/Car) | `WOBBL` (tape) |
 | **EDIT** | `EDIT` | `DETUN` | `OP2RT` (ratio) | `OP3LV` | `OP4FB` |
-| **SEQ** (1×) | `SEQ` | `BPM` | `SONG` (P1–12/#) | `DRUMS` | `KIT` (6 kits: `KIT/TAPE/TAMB/SUBM/ROOM/BRNZ`) |
+| **SEQ** (1×) | `SEQ` | `BPM` | `SONG` (P1–12/#) | `DRUMS` | `KIT` (8 kits: `KIT/TAPE/TAMB/SUBM/ROOM/BRNZ/SLAM/THDR`) |
 | **SEQ** (2×) | `SEQ2` | `SLOT` (`S1–S8`) | `LLVL` (lead vol) | `LOCT` (octave) | `LVOC` (`OOH/AAH/CHR/ANG/HUM/DSK/VEL/SGH`) |
 | **SEQ** (3×) | `SONG` | `MODE` (SLOT/CHN/SEC) | `BAND` (SOLO/BAND) | `CHN+` (add/pop) | `CLR` (reset) |
 | **SEQ** (4×) | `SMAP` | `INTR` (`S1–S8`/AUTO) | `VRSE` (`S1–S8`/AUTO) | `WALL` (`S1–S8`/AUTO) | `HAZE` (`S1–S8`/AUTO) |

@@ -1,5 +1,5 @@
 /* GAZE-1 Offline-First Service Worker (PWA) */
-const CACHE_NAME = 'gaze-fm1-0.6-beta';
+const CACHE_NAME = 'gaze-fm1-0.7-beta';
 const CORE_ASSETS = [
   './',
   './index.html',

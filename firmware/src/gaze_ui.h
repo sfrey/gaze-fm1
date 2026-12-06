@@ -644,7 +644,7 @@ static void ui_draw_knobs(void)
             }
             hi[1] = 1;
             lbl[2] = "DRUMS"; ui_fmt_u(vstr[2], g_patch.drums);   pct[2] = g_patch.drums;
-            lbl[3] = "KIT";   vstr[3][0] = 0; ui_str_cat(vstr[3], DKIT_SHORT[g_patch.drum_kit % DKIT_NMODES], 10u); pct[3] = ((g_patch.drum_kit % DKIT_NMODES) * 100u) / 5u;
+            lbl[3] = "KIT";   vstr[3][0] = 0; ui_str_cat(vstr[3], DKIT_SHORT[g_patch.drum_kit % DKIT_NMODES], 10u); pct[3] = ((g_patch.drum_kit % DKIT_NMODES) * 100u) / 7u;
             break;
         }
         case PAGE_SEQ_2: {
@@ -816,7 +816,7 @@ static void ui_boot_splash(void)
     cv_begin(240u, 64u, CG_BG);
     {
         const char *t1 = "GAZE-1";
-        const char *t2 = "SHOEGAZE SYNTH v0.6 BETA";
+        const char *t2 = "SHOEGAZE SYNTH v0.7 BETA";
         int32_t w1 = text_w(&FONT_L, t1);
         int32_t w2 = text_w(&FONT_S, t2);
         cv_text((240 - w1) / 2, 8,  &FONT_L, t1, CG_CREAM);
