@@ -1,9 +1,9 @@
-# GAZE-1 v0.7 beta — Shoegaze Synthesizer, Effects Rig & Song Creator for M-VAVE FM-1
+# GAZE-1 v0.8 beta — Shoegaze Synthesizer, Effects Rig & Song Creator for M-VAVE FM-1
 
 **GAZE-1** (firmware identity `FM-1_960`) is an open-source, pure-integer shoegaze synthesizer, 7-pedal stereo effects rig, generative song engine, and 8-slot sequence song composer for the **M-VAVE FM-1** handheld synth—plus a bit-exact **WebAssembly browser studio** running the exact same C firmware.
 
 - **Live Web Studio (GitHub Pages):** https://sfrey.github.io/gaze-fm1/
-- **Firmware Download (`v0.7 beta`):** https://sfrey.github.io/gaze-fm1/download.html
+- **Firmware Download (`v0.8 beta`):** https://sfrey.github.io/gaze-fm1/download.html
 - **Full User Manual:** [docs/MANUAL.md](docs/MANUAL.md) · https://sfrey.github.io/gaze-fm1/manual.html
 - **1-Page Printable Cheat Sheet:** [docs/CHEATSHEET.md](docs/CHEATSHEET.md) · https://sfrey.github.io/gaze-fm1/cheatsheet.html
 

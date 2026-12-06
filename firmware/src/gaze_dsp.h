@@ -303,6 +303,7 @@ static int16_t ks_buf[GAZE_NV][KS_LEN] GAZE_POOL;
 static int16_t  droom_buf[DROOM_LEN] GAZE_POOL;
 static uint32_t droom_ap1_w = 0u, droom_ap2_w = 0u, droom_w = 0u;
 static int32_t  droom_lp_l = 0, droom_lp_r = 0;
+static int32_t  droom_hp_x = 0, droom_hp_y = 0;
 
 /* Pure 32-bit fractional string period (Q8 samples) from phase_inc (<1 cent accuracy, zero 64-bit div) */
 static inline uint32_t ks_period_q8(uint32_t step)
@@ -452,6 +453,7 @@ static void dsp_clear_fx(void)
     for (i = 0; i < DROOM_LEN; i++) droom_buf[i] = 0;
     droom_ap1_w = droom_ap2_w = droom_w = 0u;
     droom_lp_l = droom_lp_r = 0;
+    droom_hp_x = droom_hp_y = 0;
     pre_hpf_x = pre_hpf_y = 0;
     gtr_lp_z = 0;
     cab_lp = cab_bp = 0;
@@ -1221,13 +1223,13 @@ static void app_audio(int32_t *out, uint32_t n)
         if (g_drums.k_env > 16 || g_drums.k_sub_env > 16) {
             int32_t k_boom = (dkit_cur >= DKIT_SLAM);
             if (k_boom) {
-                /* True 26" booming kick: weighty 11 ms sweep (155 -> 60 Hz) + 245 ms resonant head sustain! */
-                g_drums.k_pitch_env = (g_drums.k_pitch_env * 3960) >> 12;
-                if (!g_drums.k_target) g_drums.k_env = (g_drums.k_env * 4068) >> 12; /* ~120 ms punch body */
-                g_drums.k_sub_env = (g_drums.k_sub_env * ((dkit_cur == DKIT_SLAM) ? 4084 : 4082)) >> 12; /* ~285 ms / ~245 ms booming 26" shell */
+                /* Warm vintage 26" felt kick (~66 Hz fundamental, controlled sub, zero headphone ear-pressure) */
+                g_drums.k_pitch_env = (g_drums.k_pitch_env * 3950) >> 12;
+                if (!g_drums.k_target) g_drums.k_env = (g_drums.k_env * 4062) >> 12; /* ~100 ms warm body */
+                g_drums.k_sub_env = (g_drums.k_sub_env * ((dkit_cur == DKIT_SLAM) ? 4076 : 4072)) >> 12; /* ~175 ms / ~145 ms gentle tail */
                 g_drums.k_clk_env = (g_drums.k_clk_env * 700) >> 10;               /* soft felt beater, no slap */
-                k_step     = 5850000u + (uint32_t)(g_drums.k_pitch_env * 280);     /* 155 -> 60 Hz chest boom! */
-                k_sub_step = 5050000u + (uint32_t)(g_drums.k_pitch_env * 36);      /* 52 Hz audible sub weight */
+                k_step     = 6400000u + (uint32_t)(g_drums.k_pitch_env * 250);     /* 155 -> 66 Hz warm wood kick */
+                k_sub_step = 5450000u + (uint32_t)(g_drums.k_pitch_env * 32);      /* 56 Hz controlled low warmth */
             } else {
                 g_drums.k_pitch_env = (g_drums.k_pitch_env * 892) >> 10;
                 if (!g_drums.k_target) g_drums.k_env = (g_drums.k_env * 978) >> 10;
@@ -1258,8 +1260,8 @@ static void app_audio(int32_t *out, uint32_t n)
         } else g_drums.s_env = 0;
         if (g_drums.s_body_env > 16) {
             if (dkit_cur >= DKIT_SLAM) {
-                /* Deep 14x6.5" resonant snare shell: ~190 ms / ~160 ms warm ringing boom! */
-                g_drums.s_body_env  = (g_drums.s_body_env * ((dkit_cur == DKIT_SLAM) ? 4078 : 4074)) >> 12;
+                /* Deep 14x6.5" resonant snare shell: ~175 ms / ~150 ms warm ringing shell */
+                g_drums.s_body_env  = (g_drums.s_body_env * ((dkit_cur == DKIT_SLAM) ? 4076 : 4072)) >> 12;
                 g_drums.s_pitch_env = (g_drums.s_pitch_env * 3910) >> 12;
             } else {
                 g_drums.s_body_env  = (g_drums.s_body_env * 954) >> 10;
@@ -1267,8 +1269,8 @@ static void app_audio(int32_t *out, uint32_t n)
             }
             if (dkit_ac) {
                 uint32_t base_s = (dkit_cur == DKIT_BRUSH)   ? 14200000u
-                                : (dkit_cur == DKIT_SLAM)    ? 13400000u /* deep ~138 Hz half-time resonant snare */
-                                : (dkit_cur == DKIT_THUNDER) ? 14800000u /* deep woody thunder snare boom */
+                                : (dkit_cur == DKIT_SLAM)    ? 14200000u /* ~146 Hz warm resonant snare shell */
+                                : (dkit_cur == DKIT_THUNDER) ? 15200000u /* ~156 Hz woody thunder snare */
                                 : 17100000u;
                 int32_t jit = g_drums.s_pitch_jit * 1600;
                 s_step1 = (uint32_t)((int32_t)base_s + jit) + (uint32_t)(g_drums.s_pitch_env * 220);
@@ -1284,16 +1286,17 @@ static void app_audio(int32_t *out, uint32_t n)
             if (g_drums.t_env >= g_drums.t_target - 256) g_drums.t_target = 0;
         } else if (g_drums.t_env > 16) {
             if (dkit_cur >= DKIT_SLAM) {
-                g_drums.t_env = (g_drums.t_env * 4080) >> 12; /* ~215 ms thunderous resonant floor/rack toms! */
+                g_drums.t_env = (g_drums.t_env * 4072) >> 12; /* ~145 ms warm woody resonant floor/rack toms */
             } else {
                 g_drums.t_env = (g_drums.t_env * 964) >> 10;
             }
         } else g_drums.t_env = 0;
         if (g_drums.t_env > 16) {
             if (dkit_cur >= DKIT_SLAM) {
-                g_drums.t_pitch_env = (g_drums.t_pitch_env * 3970) >> 12;
-                uint32_t tb = (g_drums.t_base_inc * 13u) >> 4;
-                t_step = (tb >> 1) + (uint32_t)(((uint64_t)(tb >> 1) * (uint32_t)g_drums.t_pitch_env) >> 15);
+                /* Settle at woody ~80 / 112 / 139 Hz tom fundamentals (no 43 Hz sub-sine headphone pressure!) */
+                g_drums.t_pitch_env = (g_drums.t_pitch_env * 3955) >> 12;
+                uint32_t tb = g_drums.t_base_inc;
+                t_step = ((tb * 3u) >> 2) + (uint32_t)(((uint64_t)(tb >> 1) * (uint32_t)g_drums.t_pitch_env) >> 15);
             } else {
                 g_drums.t_pitch_env = (g_drums.t_pitch_env * 930) >> 10;
                 uint32_t tb = g_drums.t_base_inc;
@@ -1548,11 +1551,11 @@ static void app_audio(int32_t *out, uint32_t n)
                         }
                     }
                     if (dkit_cur >= DKIT_SLAM) {
-                        /* Warm 26" booming kick: fat chest fundamental + soft felt beater (zero click/slap) */
-                        int32_t k_big = soft_sat(((km * 3 + ks * 4) >> 1));
+                        /* Warm 26" felt kick: controlled low end for comfortable headphone listening */
+                        int32_t k_big = soft_sat(km + (ks >> 1));
                         drum_dry += k_big + (kc >> 1);
                         drum_rev_send += k_big >> 1;
-                        drum_boom_send += k_big;
+                        drum_boom_send += k_big >> 1;
                     } else {
                         drum_dry += km + ks + kc;
                     }
@@ -1572,7 +1575,7 @@ static void app_audio(int32_t *out, uint32_t n)
                                   ? (((g_drums.s_nz_lp - g_drums.s_lp) * g_drums.s_env) >> ((dkit_cur == DKIT_ROOM) ? 17 : 18)) : 0;
                     int32_t sn_body = (body * g_drums.s_body_env) >> 16;
                     if (dkit_cur >= DKIT_SLAM) {
-                        sn_body = soft_sat((sn_body * 5) >> 1); /* huge deep 14x6.5" resonant snare shell boom */
+                        sn_body = soft_sat((sn_body * 3) >> 1); /* warm 14x6.5" resonant snare shell without thump fatigue */
                         int32_t sn_wire = (g_drums.s_bp * g_drums.s_env) >> 17;
                         int32_t sn_a = soft_sat(sn_body + sn_wire + crack);
                         drum_dry += sn_a;
@@ -1588,11 +1591,11 @@ static void app_audio(int32_t *out, uint32_t n)
                     g_drums.t_ph += t_step;
                     int32_t tm = (gaze_sine(g_drums.t_ph) * g_drums.t_env) >> 16;
                     if (dkit_cur >= DKIT_SLAM) {
-                        /* Deep, thunderous resonant floor/rack tom boom */
-                        tm = soft_sat((tm * 7) >> 2);
+                        /* Warm woody resonant floor/rack toms (controlled low end on headphones) */
+                        tm = soft_sat((tm * 5) >> 2);
                         drum_dry += tm;
                         drum_rev_send += tm >> 1;
-                        drum_boom_send += tm;
+                        drum_boom_send += (tm * 3) >> 2;
                     } else {
                         drum_dry += tm;
                         drum_rev_send += tm >> 1;
@@ -1660,33 +1663,36 @@ static void app_audio(int32_t *out, uint32_t n)
                     drum_dry = (drum_dry * 10) >> 4;
                     drum_rev_send = ((drum_rev_send + tamb_s) * p_drum_lv) / 128;
                 } else if (dkit == DKIT_SLAM) {
-                    /* Slam Room powerhouse: warm 26" kick/snare/tom boom wrapped cleanly around the guitar wall */
+                    /* Slam Room: spacious half-time stairwell bloom, headphone-balanced so it hugs rather than pounds */
                     g_drums.d_lp_z += ((drum_dry - g_drums.d_lp_z) * 1650) >> 12;
-                    drum_dry = (soft_sat((g_drums.d_lp_z + (tamb_s >> 1)) * p_drum_lv / 112) * 13) >> 4;
-                    drum_rev_send = ((drum_rev_send + tamb_s) * p_drum_lv) / 140;
-                    drum_boom_send = (drum_boom_send * p_drum_lv) / 100;
+                    drum_dry = (soft_sat((g_drums.d_lp_z + (tamb_s >> 1)) * p_drum_lv / 142) * 11) >> 4;
+                    drum_rev_send = ((drum_rev_send + tamb_s) * p_drum_lv) / 148;
+                    drum_boom_send = (drum_boom_send * p_drum_lv) / 128;
                 } else if (dkit == DKIT_THUNDER) {
-                    /* Thunder Wall: deep booming stairwell tom-wall & warm low-end room swell */
+                    /* Thunder Wall: rolling stairwell tom-wall, headphone-balanced so it never pounds eardrums */
                     g_drums.d_lp_z += ((drum_dry - g_drums.d_lp_z) * 1550) >> 12;
-                    drum_dry = (soft_sat((g_drums.d_lp_z + (tamb_s >> 1)) * p_drum_lv / 108) * 13) >> 4;
-                    drum_rev_send = ((drum_rev_send + tamb_s) * p_drum_lv) / 135;
-                    drum_boom_send = (drum_boom_send * p_drum_lv) / 96;
+                    drum_dry = (soft_sat((g_drums.d_lp_z + (tamb_s >> 1)) * p_drum_lv / 140) * 11) >> 4;
+                    drum_rev_send = ((drum_rev_send + tamb_s) * p_drum_lv) / 145;
+                    drum_boom_send = (drum_boom_send * p_drum_lv) / 125;
                 } else {
                     /* DKIT_STD: driving shoegaze kit — punchy room-compressed kick/snare + crisp hat momentum */
                     drum_dry = soft_sat(((drum_dry + (tamb_s >> 1)) * p_drum_lv) / 132);
                     drum_dry = (drum_dry * 14) >> 4;
                     drum_rev_send = ((drum_rev_send + (tamb_s >> 1)) * p_drum_lv) / 185;
                 }
-                hat_side = (hat_side * p_drum_lv) / (dkit >= DKIT_SLAM ? 165 : 185);
+                hat_side = (hat_side * p_drum_lv) / (dkit >= DKIT_SLAM ? 175 : 185);
             }
 
-            /* Dedicated Diffused Low-End Stairwell Boom Chamber (active only on Slam Room & Thunder Wall!)
-             * 2-stage Schroeder allpass diffuser smears transients (ZERO slap!) into a warm ~620 Hz stone boom */
+            /* Dedicated Diffused Stairwell Boom Chamber (active only on Slam Room & Thunder Wall!)
+             * ~117 Hz Abbey Road chamber high-pass + ~860 Hz low-pass: roomy woody bloom, ZERO headphone sub pressure! */
             int32_t droom_l = 0, droom_r = 0;
             if (dkit_cur >= DKIT_SLAM && p_drum_lv > 0) {
+                droom_hp_y = ((droom_hp_y + drum_boom_send - droom_hp_x) * 4028) >> 12;
+                droom_hp_x = drum_boom_send;
+
                 /* Stage 1: Allpass diffuser (311 smp ~7.0 ms, g = 9/16) */
                 int32_t ap1_d = droom_buf[(droom_ap1_w - 311u) & DROOM_AP_M];
-                int32_t ap1_v = soft_sat(drum_boom_send + ((ap1_d * 9) >> 4));
+                int32_t ap1_v = soft_sat(droom_hp_y + ((ap1_d * 9) >> 4));
                 droom_buf[droom_ap1_w] = (int16_t)ap1_v;
                 droom_ap1_w = (droom_ap1_w + 1u) & DROOM_AP_M;
                 int32_t ap1_out = ap1_d - ((ap1_v * 9) >> 4);
@@ -1698,22 +1704,22 @@ static void app_audio(int32_t *out, uint32_t n)
                 droom_ap2_w = (droom_ap2_w + 1u) & DROOM_AP_M;
                 int32_t diff_in = ap2_d - ((ap2_v * 9) >> 4);
 
-                /* Stage 3: Dense dark stone-stairwell boom chamber (~620 Hz LP, ~460 ms smooth warm swell) */
+                /* Stage 3: Dense stone-stairwell chamber (117..860 Hz woody air, smooth decay) */
                 int32_t t1 = droom_buf[DROOM_CH_OFF + ((droom_w - 613u)  & DROOM_CH_M)];
                 int32_t t2 = droom_buf[DROOM_CH_OFF + ((droom_w - 997u)  & DROOM_CH_M)];
                 int32_t t3 = droom_buf[DROOM_CH_OFF + ((droom_w - 1481u) & DROOM_CH_M)];
                 int32_t t4 = droom_buf[DROOM_CH_OFF + ((droom_w - 1993u) & DROOM_CH_M)];
                 int32_t raw_l = (t1 + t3) >> 1;
                 int32_t raw_r = (t2 + t4) >> 1;
-                droom_lp_l += ((raw_l - droom_lp_l) * 395) >> 12; /* ~620 Hz dark warm stairwell boom */
-                droom_lp_r += ((raw_r - droom_lp_r) * 395) >> 12;
-                int32_t fb_sum = ((droom_lp_l + droom_lp_r) * ((dkit_cur == DKIT_SLAM) ? 12 : 11)) >> 5; /* ~75% / ~68% booming stairwell decay */
+                droom_lp_l += ((raw_l - droom_lp_l) * 540) >> 12; /* ~860 Hz warm woody stairwell air */
+                droom_lp_r += ((raw_r - droom_lp_r) * 540) >> 12;
+                int32_t fb_sum = ((droom_lp_l + droom_lp_r) * ((dkit_cur == DKIT_SLAM) ? 11 : 10)) >> 5;
                 droom_buf[DROOM_CH_OFF + droom_w] = (int16_t)soft_sat(diff_in + fb_sum);
                 droom_w = (droom_w + 1u) & DROOM_CH_M;
 
-                /* Warm compressed stereo low-end bloom sitting underneath & around the guitars */
-                droom_l = (soft_sat(droom_lp_l << 1) * 10) >> 4;
-                droom_r = (soft_sat(droom_lp_r << 1) * 10) >> 4;
+                /* Spacious stereo room bloom sitting comfortably around the guitars on headphones */
+                droom_l = (soft_sat((droom_lp_l * 3) >> 1) * 7) >> 4;
+                droom_r = (soft_sat((droom_lp_r * 3) >> 1) * 7) >> 4;
             }
 
             /* 5) Signal Chain (now dual-tracked stereo through the amps):
@@ -1798,7 +1804,7 @@ static void app_audio(int32_t *out, uint32_t n)
 
             /* Harmonic Guitar Amp Feedback Swell (PUNCH_FEEDBACK): sings at chord root octave + 12th! */
             if (g_fb_env > 16) {
-                uint32_t fb_inc1 = midi_to_inc(64u + (uint32_t)(g_patch.root_key % 12u));
+                uint32_t fb_inc1 = midi_to_inc(60u + (uint32_t)(g_patch.root_key % 12u));
                 uint32_t fb_inc2 = fb_inc1 + (fb_inc1 >> 1); /* singing 5th/12th harmonic bloom */
                 g_fb_ph1 += (uint32_t)(((uint64_t)fb_inc1 * (uint32_t)(65536 + (wham_q16 >> 1) + wow_mod)) >> 16);
                 g_fb_ph2 += (uint32_t)(((uint64_t)fb_inc2 * (uint32_t)(65536 + (wham_q16 >> 1) + wow_mod)) >> 16);

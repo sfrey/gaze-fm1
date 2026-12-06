@@ -1712,7 +1712,7 @@ registerProcessor('gaze-audio-worklet', GazeAudioWorklet);
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'gaze-fm1-0.7-beta.fwsc';
+      a.download = 'gaze-fm1-0.8-beta.fwsc';
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 4000);
     };

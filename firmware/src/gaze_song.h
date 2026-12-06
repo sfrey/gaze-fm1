@@ -869,12 +869,18 @@ static void song_mutate(void)
     song_compose(g_patch.style, g_patch.seed, g_patch.root_key);
 }
 
+/* Place pitch class pc (0..11) at or above floor_note while preserving exact pitch class (note % 12 == pc) */
+static inline uint32_t pitch_above(uint32_t floor_note, uint32_t pc)
+{
+    return floor_note + (((pc % 12u) + 12u - (floor_note % 12u)) % 12u);
+}
+
 /* Trigger a guitar-strummed or arpeggiated shoegaze chord in true open-tuned register (E3..E5)! */
 static void song_strum_chord(const gaze_chord_t *ch, uint32_t root_key, uint8_t strum_type, uint8_t section, uint8_t density, uint8_t st)
 {
     uint32_t airy_reg = (g_patch.style == STYLE_AMBIENT || g_patch.style == STYLE_SOUVLAKI) ? 1u : 0u;
-    uint32_t base_note = (airy_reg ? 52u : 48u) + ((root_key + (uint32_t)ch->root_off + 8u) % 12u);
-    if (base_note > (airy_reg ? 60u : 57u)) base_note -= 12u;
+    uint32_t r_pc = (root_key + (uint32_t)ch->root_off) % 12u;
+    uint32_t base_note = pitch_above(airy_reg ? 49u : 46u, r_pc);
     uint32_t quiet_song = (g_patch.style == STYLE_AMBIENT || g_patch.style == STYLE_SOUVLAKI || g_patch.style == STYLE_SOMETIMES || section == SEC_HAZE) ? 1u : 0u;
     uint16_t stagger = quiet_song ? (uint16_t)(110u + (uint16_t)g_patch.strum * 4u)
                                   : (uint16_t)(22u + (uint16_t)(g_patch.strum >> 2)); /* <1 ms unified chord hit! */
@@ -939,7 +945,7 @@ static void song_update_lead_harmony(uint32_t ln, int with_band, uint8_t sec)
         return;
     }
     const gaze_chord_t *ch = song_get_chord(g_song.chord_idx);
-    uint32_t base_c = 36u + ((g_patch.root_key + (uint32_t)ch->root_off + 8u) % 12u);
+    uint32_t base_c = 36u + (((uint32_t)g_patch.root_key + (uint32_t)ch->root_off) % 12u);
     uint32_t best_h = (ln > 45u) ? (ln - 5u) : (ln + 7u);
     int32_t  best_err = 9999;
     uint32_t ti;
@@ -1185,12 +1191,12 @@ static void song_audio_tick(uint32_t n_frames)
 
     const gaze_chord_t *ch = song_get_chord(g_song.chord_idx);
     uint8_t dens = g_patch.density;
+    uint32_t r_pc = ((uint32_t)g_patch.root_key + (uint32_t)ch->root_off) % 12u;
 
     /* 1) Guitar / Glide Wall Strumming OR Live Arpeggiator / Blackgaze Tremolo Picking */
     if (g_patch.arp_mode != ARP_OFF) {
         uint8_t am = g_patch.arp_mode % ARP_NMODES;
-        uint32_t base_note = 52u + ((g_patch.root_key + (uint32_t)ch->root_off + 8u) % 12u);
-        if (base_note > 60u) base_note -= 12u;
+        uint32_t base_note = pitch_above(49u, r_pc);
         if (st == 0u) {
             /* Anchor bar downbeat with full chord name + root/5th foundation */
             g_song.active_chord_root = (uint8_t)(base_note % 12u);
@@ -1256,7 +1262,7 @@ static void song_audio_tick(uint32_t n_frames)
                  || (bm_mode == BREATH_FLOATING && g_song.bar == 11u && st >= 8u); /* pre-Wall breath */
     if (!bass_rest && bm && (sec != SEC_INTRO || (bar_in_4 >= 2u && (st == 0u || st == 8u))) && (sec != SEC_HAZE || st == 0u)) {
         if (st == 0u || dens >= 30u) {
-            uint32_t bn = 38u + ((g_patch.root_key + (uint32_t)ch->root_off + 10u) % 12u); /* D2..C#3 */
+            uint32_t bn = pitch_above(38u, r_pc); /* D2..C#3, exact chord root pitch class */
             if (bm == 2u) bn += 12u;
             else if (bm == 3u) bn += 7u;
             /* Musical passing-note walk on Bar 4 steps 14-15 leading into next Bar 1! */
@@ -1305,7 +1311,7 @@ static void song_audio_tick(uint32_t n_frames)
             uint32_t oct_base = (g_patch.lead_oct == 0u) ? 46u : (g_patch.lead_oct == 2u) ? 62u : 53u;
             uint32_t min_l    = oct_base;
             uint32_t max_l    = (g_patch.lead_oct == 0u) ? 65u : (g_patch.lead_oct == 2u) ? 81u : 72u;
-            uint32_t base_l   = oct_base + ((g_patch.root_key + (uint32_t)ch->root_off + 8u) % 12u);
+            uint32_t base_l   = pitch_above(oct_base, r_pc);
             uint32_t tone_idx = (uint32_t)(cell & 3);
             uint32_t ln       = base_l + (uint32_t)ch->iv[tone_idx];
             if (cell >= 4 && g_patch.lead_oct == 2u) ln += 12u; /* soaring octave lift on High (+1) only */
@@ -1381,37 +1387,37 @@ static void song_audio_tick(uint32_t n_frames)
             else if (sec == SEC_WALL)  g_drums.tamb_trig = 44u;
             if (st == 0u && bar_in_4 == 0u && g_song.bar >= 4u) g_drums.hat_trig = 185u; /* soft wash swell */
         } else if (dkit == DKIT_SLAM) {
-            /* Spacious, slow-breathing half-time stairwell boom groove (wide open air around 26" kick & beat-3 snare bloom) */
+            /* Spacious, slow-breathing half-time stairwell boom groove (headphone-friendly warm air around kick & beat-3 snare) */
             if (sec == SEC_INTRO) {
                 if (bar_in_4 < 2u) {
-                    if (st == 0u) { g_drums.kick_trig = 88u; g_drums.tom_pitch = 0u; g_drums.tom_trig = 72u; }
-                    if (st == 0u || st == 8u) g_drums.hat_trig = 58u;
+                    if (st == 0u) { g_drums.kick_trig = 76u; g_drums.tom_pitch = 0u; g_drums.tom_trig = 58u; }
+                    if (st == 0u || st == 8u) g_drums.hat_trig = 56u;
                 } else {
-                    if (st == 0u)  { g_drums.kick_trig = 100u; g_drums.tom_pitch = 0u; g_drums.tom_trig = 80u; }
-                    if (st == 8u)  g_drums.snare_trig = 96u;
-                    if (st == 10u) g_drums.kick_trig = 78u;
-                    if ((st & 3u) == 0u) g_drums.hat_trig = 64u;
+                    if (st == 0u)  { g_drums.kick_trig = 86u; g_drums.tom_pitch = 0u; g_drums.tom_trig = 64u; }
+                    if (st == 8u)  g_drums.snare_trig = 88u;
+                    if (st == 10u) g_drums.kick_trig = 70u;
+                    if ((st & 3u) == 0u) g_drums.hat_trig = 62u;
                     if (bar_in_4 == 3u) {
-                        if (st == 12u) { g_drums.tom_pitch = 1u; g_drums.tom_trig = 88u; }
-                        else if (st == 14u) { g_drums.tom_pitch = 0u; g_drums.tom_trig = 104u; }
+                        if (st == 12u) { g_drums.tom_pitch = 1u; g_drums.tom_trig = 78u; }
+                        else if (st == 14u) { g_drums.tom_pitch = 0u; g_drums.tom_trig = 90u; }
                     }
                 }
             } else if (sec == SEC_HAZE) {
-                if (st == 0u && g_song.bar == 20u) g_drums.hat_trig = 210u;
-                if (st == 0u) { g_drums.kick_trig = 78u; g_drums.tom_pitch = 0u; g_drums.tom_trig = 74u; }
-                if ((bar_in_4 & 1u) && st == 8u) g_drums.snare_trig = 72u;
+                if (st == 0u && g_song.bar == 20u) g_drums.hat_trig = 200u;
+                if (st == 0u) { g_drums.kick_trig = 68u; g_drums.tom_pitch = 0u; g_drums.tom_trig = 60u; }
+                if ((bar_in_4 & 1u) && st == 8u) g_drums.snare_trig = 68u;
             } else {
-                if (st == 0u)  { g_drums.kick_trig = (sec == SEC_WALL) ? 122u : 110u; g_drums.tom_pitch = 0u; g_drums.tom_trig = (sec == SEC_WALL) ? 92u : 74u; }
-                if (st == 8u)  { g_drums.snare_trig = (sec == SEC_WALL) ? 124u : 110u; g_drums.tamb_trig = (sec == SEC_WALL) ? 84u : 60u; }
-                if (st == 10u) g_drums.kick_trig = (sec == SEC_WALL) ? 104u : 90u;
-                if ((bar_in_4 & 1u) && st == 14u) g_drums.kick_trig = (sec == SEC_WALL) ? 88u : 76u;
-                if (sec == SEC_WALL && (bar_in_4 & 1u) && st == 2u) g_drums.kick_trig = 84u;
+                if (st == 0u)  { g_drums.kick_trig = (sec == SEC_WALL) ? 104u : 94u; g_drums.tom_pitch = 0u; g_drums.tom_trig = (sec == SEC_WALL) ? 74u : 60u; }
+                if (st == 8u)  { g_drums.snare_trig = (sec == SEC_WALL) ? 112u : 98u; g_drums.tamb_trig = (sec == SEC_WALL) ? 80u : 58u; }
+                if (st == 10u) g_drums.kick_trig = (sec == SEC_WALL) ? 90u : 78u;
+                if ((bar_in_4 & 1u) && st == 14u) g_drums.kick_trig = (sec == SEC_WALL) ? 78u : 68u;
+                if (sec == SEC_WALL && (bar_in_4 & 1u) && st == 2u) g_drums.kick_trig = 74u;
                 if (bar_in_4 & 1u) {
-                    if (st == 12u) { g_drums.tom_pitch = 1u; g_drums.tom_trig = (sec == SEC_WALL) ? 98u : 84u; }
-                    else if (st == 14u) { g_drums.tom_pitch = 0u; g_drums.tom_trig = (sec == SEC_WALL) ? 112u : 94u; }
+                    if (st == 12u) { g_drums.tom_pitch = 1u; g_drums.tom_trig = (sec == SEC_WALL) ? 86u : 74u; }
+                    else if (st == 14u) { g_drums.tom_pitch = 0u; g_drums.tom_trig = (sec == SEC_WALL) ? 96u : 82u; }
                 }
                 if ((st & 3u) == 0u) {
-                    g_drums.hat_trig = (st == 0u && bar_in_4 == 0u && g_song.bar >= 4u) ? 232u : (sec == SEC_WALL ? 86u : 70u);
+                    g_drums.hat_trig = (st == 0u && bar_in_4 == 0u && g_song.bar >= 4u) ? 220u : (sec == SEC_WALL ? 82u : 68u);
                 }
             }
         } else {
@@ -1422,19 +1428,19 @@ static void song_audio_tick(uint32_t n_frames)
                 else if ((st & 1u) == 0u)  g_drums.tamb_trig = 52u;
             } else if (dkit == DKIT_THUNDER && (sec == SEC_VERSE || sec == SEC_WALL)) {
                 /* Hypnotic 8th/16th tambourine shimmer riding atop the thunder tom wall */
-                if (st == 4u || st == 12u) g_drums.tamb_trig = 88u;
-                else if ((st & 1u) == 0u)  g_drums.tamb_trig = 56u;
+                if (st == 4u || st == 12u) g_drums.tamb_trig = 84u;
+                else if ((st & 1u) == 0u)  g_drums.tamb_trig = 54u;
             } else if (dkit_drive && sec == SEC_WALL && (st == 4u || st == 12u)) {
                 g_drums.tamb_trig = 72u;
             }
 
             if (sec == SEC_INTRO) {
                 if (dkit == DKIT_THUNDER) {
-                    /* Hypnotic pounding floor/mid tom motorik intro */
-                    if (st == 0u || st == 8u) { g_drums.kick_trig = 108u; g_drums.tom_pitch = 0u; g_drums.tom_trig = 106u; }
-                    else if (st == 2u || st == 6u || st == 10u || st == 14u) { g_drums.tom_pitch = (st == 6u || st == 14u) ? 1u : 0u; g_drums.tom_trig = 86u; }
-                    if (bar_in_4 >= 2u && (st == 4u || st == 12u)) g_drums.snare_trig = 96u;
-                    if ((st & 1u) == 0u) g_drums.hat_trig = 76u;
+                    /* Hypnotic rolling floor/mid tom motorik intro (balanced for headphones) */
+                    if (st == 0u || st == 8u) { g_drums.kick_trig = 92u; g_drums.tom_pitch = 0u; g_drums.tom_trig = 84u; }
+                    else if (st == 2u || st == 6u || st == 10u || st == 14u) { g_drums.tom_pitch = (st == 6u || st == 14u) ? 1u : 0u; g_drums.tom_trig = 74u; }
+                    if (bar_in_4 >= 2u && (st == 4u || st == 12u)) g_drums.snare_trig = 88u;
+                    if ((st & 1u) == 0u) g_drums.hat_trig = 72u;
                 } else if (dkit_drive && g_patch.style != STYLE_AMBIENT && bm_mode == BREATH_DRIVING) {
                     if (bar_in_4 >= 1u && (st == 0u || st == 8u)) g_drums.kick_trig = dk ? dk : 92u;
                     if (bar_in_4 >= 2u && (st == 4u || st == 12u)) g_drums.snare_trig = ds ? (uint8_t)(ds * 3u / 4u) : 84u;
@@ -1449,8 +1455,8 @@ static void song_audio_tick(uint32_t n_frames)
                 if (st == 0u && g_song.bar == 20u) g_drums.hat_trig = 220u;
                 if (st == 0u && dk) g_drums.kick_trig = (uint8_t)(dk * 2u / 3u);
                 if (dkit == DKIT_THUNDER) {
-                    if (st == 0u || st == 8u) { g_drums.tom_pitch = 0u; g_drums.tom_trig = 96u; }
-                    else if (st == 4u || st == 12u) { g_drums.tom_pitch = 1u; g_drums.tom_trig = 78u; }
+                    if (st == 0u || st == 8u) { g_drums.tom_pitch = 0u; g_drums.tom_trig = 80u; }
+                    else if (st == 4u || st == 12u) { g_drums.tom_pitch = 1u; g_drums.tom_trig = 66u; }
                 }
                 if (bm_mode == BREATH_DRIVING && bar_in_4 == 3u && (st == 14u || st == 15u))
                     g_drums.snare_trig = (st == 14u) ? 86u : 108u;
@@ -1466,20 +1472,20 @@ static void song_audio_tick(uint32_t n_frames)
                 else if ((bar_in_4 & 1u) && (st == 7u || st == 15u) && g_patch.style != STYLE_SOMETIMES && bm_mode == BREATH_DRIVING)
                     g_drums.snare_trig = (st == 7u) ? 46u : 54u;
 
-                /* Powerhouse kit signature: Thunder Wall (hypnotic motorik floor & rack tom wall) */
+                /* Powerhouse kit signature: Thunder Wall (hypnotic motorik floor & rack tom wall, balanced for headphones) */
                 if (dkit == DKIT_THUNDER) {
-                    /* Relentless hypnotic motorik floor & rack tom pattern locking into the kick */
-                    if (st == 0u || st == 8u) { g_drums.kick_trig = 124u; g_drums.tom_pitch = 0u; g_drums.tom_trig = 116u; }
-                    else if (st == 2u || st == 10u) { g_drums.tom_pitch = 0u; g_drums.tom_trig = (sec == SEC_WALL) ? 108u : 94u; }
-                    else if (st == 6u || st == 14u) { g_drums.tom_pitch = 1u; g_drums.tom_trig = (sec == SEC_WALL) ? 112u : 96u; g_drums.kick_trig = 98u; }
-                    else if (sec == SEC_WALL && (st == 3u || st == 11u)) { g_drums.tom_pitch = 2u; g_drums.tom_trig = 88u; }
-                    if (st == 4u || st == 12u) g_drums.snare_trig = (sec == SEC_WALL) ? 124u : 110u;
+                    /* Rolling hypnotic floor & rack tom pattern locking smoothly into the kick */
+                    if (st == 0u || st == 8u) { g_drums.kick_trig = (sec == SEC_WALL) ? 106u : 96u; g_drums.tom_pitch = 0u; g_drums.tom_trig = (sec == SEC_WALL) ? 92u : 82u; }
+                    else if (st == 2u || st == 10u) { g_drums.tom_pitch = 0u; g_drums.tom_trig = (sec == SEC_WALL) ? 90u : 78u; }
+                    else if (st == 6u || st == 14u) { g_drums.tom_pitch = 1u; g_drums.tom_trig = (sec == SEC_WALL) ? 94u : 82u; g_drums.kick_trig = 82u; }
+                    else if (sec == SEC_WALL && (st == 3u || st == 11u)) { g_drums.tom_pitch = 2u; g_drums.tom_trig = 78u; }
+                    if (st == 4u || st == 12u) g_drums.snare_trig = (sec == SEC_WALL) ? 110u : 98u;
                 }
 
                 if (bar_in_4 == 3u && st >= 12u && (bm_mode == BREATH_DRIVING || (sec == SEC_WALL && bm_mode == BREATH_AIRY) || dkit >= DKIT_THUNDER)) {
-                    if (st == 12u) { g_drums.tom_pitch = 2u; g_drums.tom_trig = 96u; }
-                    else if (st == 14u) { g_drums.tom_pitch = 1u; g_drums.tom_trig = 108u; g_drums.snare_trig = 78u; }
-                    else if (st == 15u) { g_drums.tom_pitch = 0u; g_drums.tom_trig = 120u; g_drums.snare_trig = 102u; }
+                    if (st == 12u) { g_drums.tom_pitch = 2u; g_drums.tom_trig = (dkit == DKIT_THUNDER) ? 84u : 96u; }
+                    else if (st == 14u) { g_drums.tom_pitch = 1u; g_drums.tom_trig = (dkit == DKIT_THUNDER) ? 94u : 108u; g_drums.snare_trig = 78u; }
+                    else if (st == 15u) { g_drums.tom_pitch = 0u; g_drums.tom_trig = (dkit == DKIT_THUNDER) ? 102u : 120u; g_drums.snare_trig = 102u; }
                 }
                 if (dh) {
                     if (st == 0u && (bar_in_4 == 0u && g_song.bar >= 4u))
@@ -1522,8 +1528,8 @@ static void gaze_apply_scene(uint8_t sc)
 static void gaze_strum_chord_obj(const gaze_chord_t *ch, uint32_t vel)
 {
     uint32_t airy_reg = (g_patch.style == STYLE_AMBIENT || g_patch.style == STYLE_SOUVLAKI) ? 1u : 0u;
-    uint32_t base_note = (airy_reg ? 52u : 48u) + ((g_patch.root_key + (uint32_t)ch->root_off + 8u) % 12u);
-    if (base_note > (airy_reg ? 60u : 57u)) base_note -= 12u;
+    uint32_t r_pc = ((uint32_t)g_patch.root_key + (uint32_t)ch->root_off) % 12u;
+    uint32_t base_note = pitch_above(airy_reg ? 49u : 46u, r_pc);
     uint16_t stag = airy_reg ? (uint16_t)(90u + (uint16_t)g_patch.strum * 4u)
                              : (uint16_t)(22u + (uint16_t)(g_patch.strum >> 2));
     uint32_t k;

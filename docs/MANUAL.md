@@ -1,4 +1,4 @@
-# GAZE-1 v0.7 beta User Manual
+# GAZE-1 v0.8 beta User Manual
 
 GAZE-1 is a complete shoegaze synthesizer, stereo effects rig, generative song engine, and 8-slot sequence song composer for the **M-VAVE FM-1** hardware (`FM-1_960`) and its bit-exact **WebAssembly Studio**.
 
@@ -71,7 +71,7 @@ Control Lead Volume (`LLVL`, Knob 2), Lead Octave (`LOCT`, Knob 3), and Lead Voi
 All 8 kits feed subtle upper-percussion stereo chorus bloom while keeping the kick solid in the center:
 - **4 Classic Subtle Kits**: **`SHOEGAZE`** (`KIT`, balanced driving kit), **`TAPE LOOP`** (`TAPE`, lo-fi 1991 muffled loop + 16th tambourine), **`TAMB+SHKR`** (`TAMB`, airy percussion-only haze), **`SUBMERGED`** (`SUBM`, distant cathedral-washed drums).
 - **2 Acoustic Room / Bronze Kits**: **`LIVE ROOM`** (`ROOM`, 90s studio room kit with felt-beater kick, ~15 ms snare head pitch drop, and 4-oscillator bronze metallic hats/cymbals) and **`BRONZE WASH`** (`BRNZ`, atmospheric deep pitch-drop snare + long shimmering bronze ride/crash wash + tambourine).
-- **2 Booming Stairwell Powerhouse Kits**: **`SLAM ROOM`** (`SLAM`, spacious slow-breathing half-time boom groove with a heavy 26" kick, deep cavernous beat-3 snare bloom, rolling floor-tom swells, and a diffused ~620 Hz stairwell boom chamber) and **`THUNDER WALL`** (`THDR`, relentless booming floor/rack tom motorik wall locked with a heavy 26" kick, deep snare, and the diffused stereo stairwell boom chamber).
+- **2 Booming Stairwell Powerhouse Kits**: **`SLAM ROOM`** (`SLAM`, spacious slow-breathing half-time boom groove with a heavy 26" kick, deep cavernous beat-3 snare bloom, rolling floor-tom swells, and a headphone-balanced 117–860 Hz diffused stairwell chamber) and **`THUNDER WALL`** (`THDR`, relentless rolling floor/rack tom motorik wall locked with a warm 26" kick, deep snare, and the diffused stereo stairwell chamber).
 
 ---
 

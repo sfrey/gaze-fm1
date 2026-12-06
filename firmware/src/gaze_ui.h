@@ -816,7 +816,7 @@ static void ui_boot_splash(void)
     cv_begin(240u, 64u, CG_BG);
     {
         const char *t1 = "GAZE-1";
-        const char *t2 = "SHOEGAZE SYNTH v0.7 BETA";
+        const char *t2 = "SHOEGAZE SYNTH v0.8 BETA";
         int32_t w1 = text_w(&FONT_L, t1);
         int32_t w2 = text_w(&FONT_S, t2);
         cv_text((240 - w1) / 2, 8,  &FONT_L, t1, CG_CREAM);
