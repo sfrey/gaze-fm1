@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>GAZE-1 v0.8 beta — Shoegaze Synth &amp; Generative Song Firmware for M-VAVE FM-1</title>
+  <title>GAZE-1 v0.9 beta — Shoegaze Synth &amp; Generative Song Firmware for M-VAVE FM-1</title>
   <meta name="description" content="Open-source shoegaze synthesizer, pre-fuzz reverse-bloom effects engine, and generative song creator firmware for the M-VAVE FM-1 pocket synth. Built for crimson glide walls and the full shoegaze spectrum. Play the exact C firmware live in your browser." />
   <meta name="theme-color" content="#12080c" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -29,7 +29,7 @@
         </svg>
         <span style="display:flex;flex-direction:column;">
           <span class="brand-mark">GAZE-1</span>
-          <span class="brand-sub">M-VAVE FM-1 · v0.8 beta · FM-1_960</span>
+          <span class="brand-sub">M-VAVE FM-1 · v0.9 beta · FM-1_960</span>
         </span>
       </a>
       <nav class="nav-links" aria-label="Primary">
@@ -41,31 +41,15 @@
         <button type="button" class="btn-doc" id="btn-open-cheatsheet">Cheat Sheet</button>
         <button type="button" class="chip" id="btn-install-pwa" style="display:none;padding:4px 10px;font-size:0.74rem;border-color:rgba(255,158,194,0.55);color:#ffd6e5;">Install App</button>
       </nav>
-      <a class="btn-dl" id="top-dl-btn" href="gaze-fm1.fwsc" download="gaze-fm1-0.8-beta.fwsc">Download .fwsc (598 KB)</a>
+      <a class="btn-dl" id="top-dl-btn" href="gaze-fm1.fwsc" download="gaze-fm1-0.9-beta.fwsc">Download .fwsc (598 KB)</a>
     </div>
   </header>
 
   <main id="top" class="container">
     <section class="hero">
-      <div>
+      <div class="hero-title-col">
         <p class="hero-eyebrow">Custom Open Firmware · JieLi AC791N / pi32v2</p>
         <h1>A pocket <em>wall of sound</em> for the M-VAVE FM-1.</h1>
-      </div>
-      <div>
-        <p class="hero-lead">
-          <strong>GAZE-1 v0.8 beta</strong> turns the M-VAVE FM-1 into a dual-amp stereo shoegaze synthesizer, full pedalboard, and 3-section generative song machine.
-          Built around crimson-haze glide strumming, 6 modeled guitars, 3-mode reverse reverb, modulated cathedral hall, analog amp tremolo, 6 live chord pads, and a glide whammy bar —
-          running bit-for-bit in pure integer C on hardware and right here via WebAssembly.
-        </p>
-        <div class="hero-specs">
-          <span><strong>Flash</strong> 114.9 KB / 581 KB</span>
-          <span><strong>Engine</strong> Dual-Amp Stereo · Modulated FDN · Bus Glue</span>
-          <span><strong>Live</strong> 6 Chord Pads · 3 Scenes · 7 Stomp Bypasses</span>
-        </div>
-        <div class="hero-doc-bar" aria-label="Documentation">
-          <button type="button" class="doc-cta primary" id="btn-hero-manual">Full User Manual (v0.8 beta)</button>
-          <button type="button" class="doc-cta" id="btn-hero-cheatsheet">Full 1-Page Cheat Sheet</button>
-        </div>
       </div>
     </section>
 
@@ -181,16 +165,16 @@
 
             <!-- 12 Real M-VAVE FM-1 Panel Buttons (2x6 physical grid) -->
             <div class="btn-grid">
-              <button type="button" class="hw-btn" data-btn="2" title="Press repeatedly to cycle FX-A / FX-B / GTR+ / BYP / PADS"><span class="led"></span>FX</button>
+              <button type="button" class="hw-btn" data-btn="2" title="Press repeatedly to cycle FX-A / FX-B / GTR+ / BYP"><span class="led"></span>FX</button>
               <button type="button" class="hw-btn" data-btn="3" title="Tap: Rest (Step-Rec) / Tap Tempo or EVOLVE (SEQ) / FX Order · Hold + keys: Punch-In FX"><span class="led"></span>SEL</button>
               <button type="button" class="hw-btn" data-btn="4"><span class="led"></span>ENV</button>
               <button type="button" class="hw-btn" data-btn="5"><span class="led"></span>LFO</button>
               <button type="button" class="hw-btn" data-btn="6"><span class="led"></span>EDIT</button>
               <button type="button" class="hw-btn" data-btn="7" title="Press twice for Studio Extras (Width, Solo, Feedback, Scene)"><span class="led"></span>GLO</button>
 
-              <button type="button" class="hw-btn" data-btn="8" title="Press twice for Perform (Section, My Chords, Beat, Whammy)"><span class="led"></span>HOME</button>
+              <button type="button" class="hw-btn" data-btn="8" title="Press twice for BAND (Guitar Model, Vocal Voice, Drum Kit, Scene)"><span class="led"></span>HOME</button>
               <button type="button" class="hw-btn" data-btn="9"><span class="led"></span>SAVE</button>
-              <button type="button" class="hw-btn" data-btn="10" title="Press twice for My 4-Bar Chords (B1..B4) · In Step-Rec: Tie/Hold step"><span class="led"></span>ARP</button>
+              <button type="button" class="hw-btn" data-btn="10" title="Press repeatedly to cycle ARP / MYCH (4-Bar Chords) / PADS (Chord Pads) · In Step-Rec: Tie/Hold step"><span class="led"></span>ARP</button>
               <button type="button" class="hw-btn" data-btn="11" title="Cycle SEQ / SEQ2 / SONG / SMAP"><span class="led"></span>SEQ</button>
               <button type="button" class="hw-btn play-btn" data-btn="12" title="Play / Stop song and recorded sequence"><span class="led"></span>PLAY</button>
               <button type="button" class="hw-btn rec-btn" data-btn="13" title="Step-record melody (when stopped), live overdub (when playing), or 4-bar chords on MYCH"><span class="led"></span>REC</button>
@@ -267,12 +251,54 @@
         </div>
       </div>
 
-      <!-- Shoegaze Guitar Rig · 3-Mode Reverse Reverb · Analog Amp Tremolo · Spring-Loaded Glide Whammy Bar -->
-      <div class="rig-deck" aria-label="Guitar Models, Reverse Reverb, Amp Tremolo, and Whammy Bar">
-        <div class="panel-card">
-          <div class="rig-section">
+      <!-- 12 Handcrafted Preset Songs + Live Song Form Timeline + Collapsible Saved Rigs -->
+      <div class="panel-card" style="margin-top:14px;">
+        <div class="panel-head">
+          <h2 class="panel-title">12 Preset Shoegaze Songs (P1–P12) · Click Any Section Below to Jump Live</h2>
+          <span class="enc-sub" id="song-mode-badge">P1: HOLLOW WALL</span>
+        </div>
+        <div class="form-timeline" id="form-timeline" aria-label="24-Bar Song Form Timeline">
+          <button type="button" class="form-seg active" data-jump="0" title="Jump to INTRO (Bars 1–4)"><div class="seg-fill"></div><span>INTRO · 1–4</span></button>
+          <button type="button" class="form-seg" data-jump="1" title="Jump to VERSE (Bars 5–12)"><div class="seg-fill"></div><span>VERSE · 5–12</span></button>
+          <button type="button" class="form-seg" data-jump="2" title="Jump to WALL! Chorus (Bars 13–20)"><div class="seg-fill"></div><span>WALL! · 13–20</span></button>
+          <button type="button" class="form-seg" data-jump="3" title="Jump to HAZE Bridge (Bars 21–24)"><div class="seg-fill"></div><span>HAZE · 21–24</span></button>
+        </div>
+        <div class="chip-grid" id="song-chips">
+          <button type="button" class="chip active" data-song="0">P1 Hollow Wall</button>
+          <button type="button" class="chip" data-song="1">P2 Crimson Doze</button>
+          <button type="button" class="chip" data-song="2">P3 Swoon Trance</button>
+          <button type="button" class="chip" data-song="3">P4 Drifts When</button>
+          <button type="button" class="chip" data-song="4">P5 Soulhaze Sky</button>
+          <button type="button" class="chip" data-song="5">P6 Mist Trail</button>
+          <button type="button" class="chip" data-song="6">P7 Warm Tape Hug</button>
+          <button type="button" class="chip" data-song="7">P8 Sunlit Abyss</button>
+          <button type="button" class="chip" data-song="8">P9 Velvet Loom</button>
+          <button type="button" class="chip" data-song="9">P10 Sugar Blur</button>
+          <button type="button" class="chip" data-song="10">P11 Pink Static</button>
+          <button type="button" class="chip" data-song="11">P12 Soft Tremor</button>
+        </div>
+        <details class="sub-drawer" open>
+          <summary class="drawer-summary">
+            <span class="rig-label">My Saved Rigs (Browser Storage · Export / Import JSON)</span>
+            <span class="drawer-toggle"><span class="lbl-hide">Hide ▴</span><span class="lbl-show">Show ▾</span></span>
+          </summary>
+          <div class="drawer-body">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+              <button type="button" class="chip" id="btn-save-rig" style="padding:3px 10px;font-size:0.66rem;">+ Save Current Rig</button>
+              <button type="button" class="chip" id="btn-export-rigs" style="padding:3px 10px;font-size:0.66rem;">Export JSON</button>
+              <button type="button" class="chip" id="btn-import-rigs" style="padding:3px 10px;font-size:0.66rem;">Import JSON</button>
+            </div>
+            <div class="saved-rigs-list" id="saved-rigs-list"></div>
+          </div>
+        </details>
+      </div>
+
+      <!-- Instruments Deck: Unified Guitar & Whammy Card + Vocals & Drums Card -->
+      <div class="rig-deck" aria-label="Guitar Model, Glide Whammy Bar, Vocals, and Drums">
+        <div class="panel-card whammy-card">
+          <div class="guitar-model-section">
             <div class="rig-subhead">
-              <span class="rig-label">Guitar Pickup &amp; String Model (6 · Triple-Osc PolyBLEP)</span>
+              <span class="rig-label">Guitar Pickup &amp; String Model (6)</span>
               <span class="rig-val" id="rig-gtr-val">GLIDEMASTER</span>
             </div>
             <div class="chip-grid cols-6" id="gtr-chips">
@@ -284,52 +310,32 @@
               <button type="button" class="chip" data-gtr="5">Baritone</button>
             </div>
           </div>
-
-          <div class="rig-section">
-            <div class="rig-subhead">
-              <span class="rig-label">Reverse Reverb Engine (3 Modes · Up to 689 ms Bloom)</span>
-              <span class="rig-val" id="rig-rev-val">GATE REV · 486 ms</span>
-            </div>
-            <div class="chip-grid cols-3" id="rev-chips">
-              <button type="button" class="chip active" data-rev="0" title="10-tap steep backward-exponential reverse gate rush">Reverse Gate</button>
-              <button type="button" class="chip" data-rev="1" title="Diffused rising reverse bloom cloud">Cloud Bloom</button>
-              <button type="button" class="chip" data-rev="2" title="True dual-head time-reversed backward audio grain">True Backward</button>
-            </div>
-            <div class="rig-sliders">
-              <label class="slider-field">
-                <span class="slider-meta"><span>Reverse Mix</span><strong id="lbl-rev-mix">76%</strong></span>
-                <input type="range" class="gaze-range" id="sl-rev-mix" min="0" max="100" value="76" />
-              </label>
-              <label class="slider-field">
-                <span class="slider-meta"><span>Reverse Time</span><strong id="lbl-rev-time">486 ms</strong></span>
-                <input type="range" class="gaze-range" id="sl-rev-time" min="0" max="100" value="62" />
-              </label>
-            </div>
+          <div class="panel-head" style="margin-bottom:6px;">
+            <h2 class="panel-title">Glide Whammy &amp; Strum</h2>
+            <span class="rig-val" id="whammy-badge">0.0 st</span>
           </div>
-
-          <div class="rig-section">
-            <div class="rig-subhead">
-              <span class="rig-label">Analog Amp Tremolo (Tube Bias / Stereo Pan)</span>
-              <span class="rig-val" id="rig-trem-val">SINE · 18%</span>
+          <div class="whammy-stage" id="whammy-stage" title="Drag down to glide-dip (-3.0 st) or pull up (+1.5 st). Releases smoothly back to zero.">
+            <div class="whammy-zero-line"></div>
+            <div class="whammy-plate"></div>
+            <div class="whammy-arm" id="whammy-arm"></div>
+            <div class="whammy-pivot"></div>
+            <div class="whammy-scale">
+              <span>+1.5 st</span>
+              <span class="zero">0.0</span>
+              <span>-1.5 st</span>
+              <span>-3.0 st</span>
             </div>
-            <div class="chip-grid" id="trem-chips">
-              <button type="button" class="chip active" data-trem="0">Sine Bias</button>
-              <button type="button" class="chip" data-trem="1">Triangle</button>
-              <button type="button" class="chip" data-trem="2">Optical Chop</button>
-              <button type="button" class="chip" data-trem="3">Stereo Pan</button>
-            </div>
-            <div class="rig-sliders">
-              <label class="slider-field">
-                <span class="slider-meta"><span>Tremolo Depth</span><strong id="lbl-trem-depth">18%</strong></span>
-                <input type="range" class="gaze-range" id="sl-trem-depth" min="0" max="100" value="18" />
-              </label>
-              <label class="slider-field">
-                <span class="slider-meta"><span>Tremolo Rate</span><strong id="lbl-trem-rate">4.8 Hz</strong></span>
-                <input type="range" class="gaze-range" id="sl-trem-rate" min="0" max="100" value="30" />
-              </label>
-            </div>
+            <div class="whammy-readout" id="whammy-readout">Drag arm or hold ↓ / ↑</div>
           </div>
+          <div class="whammy-actions" style="margin-bottom:7px;">
+            <button type="button" class="chip" id="btn-whammy-dip" title="Hold for classic glide strum dip">Hold Glide Dip</button>
+            <button type="button" class="chip" id="btn-fb-swell" title="Hold to swell harmonic guitar amp feedback into the fuzz &amp; wash">Hold Feedback</button>
+            <button type="button" class="chip" id="btn-whammy-latch" title="Hold bend position after releasing mouse">Latch: OFF</button>
+          </div>
+          <button type="button" class="ctl-btn primary strum-strip" id="btn-strum-pad" title="Tap or drag across to crash an electric shoegaze chord through the wash &amp; fuzz">Strum Guitar Chord (Tap / Drag)</button>
+        </div>
 
+        <div class="panel-card">
           <div class="rig-section">
             <div class="rig-subhead">
               <span class="rig-label">Counter-Lead Voice, Octave &amp; Volume (8 Human Shoegaze Vocals)</span>
@@ -357,32 +363,23 @@
               </label>
             </div>
           </div>
-        </div>
 
-        <div class="panel-card whammy-card">
-          <div class="panel-head" style="margin-bottom:6px;">
-            <h2 class="panel-title">Glide Whammy &amp; Strum</h2>
-            <span class="rig-val" id="whammy-badge">0.0 st</span>
-          </div>
-          <div class="whammy-stage" id="whammy-stage" title="Drag down to glide-dip (-3.0 st) or pull up (+1.5 st). Releases smoothly back to zero.">
-            <div class="whammy-zero-line"></div>
-            <div class="whammy-plate"></div>
-            <div class="whammy-arm" id="whammy-arm"></div>
-            <div class="whammy-pivot"></div>
-            <div class="whammy-scale">
-              <span>+1.5 st</span>
-              <span class="zero">0.0</span>
-              <span>-1.5 st</span>
-              <span>-3.0 st</span>
+          <div class="rig-section">
+            <div class="rig-subhead">
+              <span class="rig-label">Percussion Character (8 Modes · Subtle Kits + Acoustic + Wall Kits)</span>
+              <span class="rig-val" id="dkit-val">TAPE LOOP</span>
             </div>
-            <div class="whammy-readout" id="whammy-readout">Drag arm or hold ↓ / ↑</div>
+            <div class="chip-grid cols-4" id="dkit-chips">
+              <button type="button" class="chip" data-dkit="0" title="Full balanced shoegaze kit (kick, snare, toms, cymbals)">Shoegaze Kit</button>
+              <button type="button" class="chip active" data-dkit="1" title="Lo-fi 1991 sampled tape loop: warm muffled kit + heavy wash + 16th tambourine">Tape Loop</button>
+              <button type="button" class="chip" data-dkit="2" title="Percussion-only haze: airy tambourine, brushed shaker &amp; soft distant pulse (no rock backbeat)">Tamb + Shaker</button>
+              <button type="button" class="chip" data-dkit="3" title="Ultra-distant cathedral/warehouse drums pulled back behind the guitars">Submerged</button>
+              <button type="button" class="chip" data-dkit="4" title="90s Live Room acoustic kit: felt-beater kick, pitch-drop snare head, bronze metallic hats/cymbals &amp; room wash">Live Room</button>
+              <button type="button" class="chip" data-dkit="5" title="Bronze Wash atmospheric kit: deep pitch-drop snare, long shimmering bronze cymbals &amp; tambourine in hall">Bronze Wash</button>
+              <button type="button" class="chip" data-dkit="6" title="Spacious slow-breathing half-time boom groove: heavy 26-inch kick, deep beat-3 snare bloom, rolling floor-tom swells &amp; diffused stairwell chamber">Slam Room</button>
+              <button type="button" class="chip" data-dkit="7" title="Booming motorik thunder wall: pounding floor &amp; rack toms, heavy 26-inch kick, deep snare &amp; diffused low-end stairwell boom chamber">Thunder Wall</button>
+            </div>
           </div>
-          <div class="whammy-actions" style="margin-bottom:7px;">
-            <button type="button" class="chip" id="btn-whammy-dip" title="Hold for classic glide strum dip">Hold Glide Dip</button>
-            <button type="button" class="chip" id="btn-fb-swell" title="Hold to swell harmonic guitar amp feedback into the fuzz &amp; wash">Hold Feedback</button>
-            <button type="button" class="chip" id="btn-whammy-latch" title="Hold bend position after releasing mouse">Latch: OFF</button>
-          </div>
-          <button type="button" class="ctl-btn primary strum-strip" id="btn-strum-pad" title="Tap or drag across to crash an electric shoegaze chord through the wash &amp; fuzz">Strum Guitar Chord (Tap / Drag)</button>
         </div>
       </div>
 
@@ -409,23 +406,26 @@
             <button type="button" class="chip pad-btn" data-pad="4"><strong>C#m11</strong><span>vi</span></button>
             <button type="button" class="chip pad-btn" data-pad="5"><strong>D6/9</strong><span>bVII</span></button>
           </div>
-          <div style="margin-top:10px;padding-top:9px;border-top:1px solid var(--line);">
-            <div class="rig-subhead" style="margin-bottom:6px;">
+          <details class="sub-drawer" open>
+            <summary class="drawer-summary">
               <span class="rig-label">Write Your Own 4-Bar Song (Custom Chords)</span>
-              <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              <span class="drawer-toggle"><span class="lbl-hide">Hide ▴</span><span class="lbl-show">Show ▾</span></span>
+            </summary>
+            <div class="drawer-body">
+              <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:7px;">
                 <button type="button" class="chip" id="btn-tpl-major" style="padding:2px 8px;font-size:0.64rem;" title="Sunlit Major: I add9 → IV maj7 → V sus4 → I maj9">Sunlit Major</button>
                 <button type="button" class="chip" id="btn-tpl-dream" style="padding:2px 8px;font-size:0.64rem;" title="Dream Pop: I maj9 → vi m11 → IV maj7 → V sus4">Dream Pop</button>
                 <button type="button" class="chip" id="btn-tpl-glide" style="padding:2px 8px;font-size:0.64rem;" title="Glide Gaze: I add9 → bVII 6/9 → IV maj7 → I maj9">Glide Gaze</button>
                 <button type="button" class="chip" id="btn-custom-prog" style="padding:2px 9px;font-size:0.64rem;">My Chords: OFF</button>
               </div>
+              <div class="chip-grid" id="custom-prog-slots">
+                <select class="chip custom-ch-sel" data-slot="0" aria-label="Bar 1 Chord"></select>
+                <select class="chip custom-ch-sel" data-slot="1" aria-label="Bar 2 Chord"></select>
+                <select class="chip custom-ch-sel" data-slot="2" aria-label="Bar 3 Chord"></select>
+                <select class="chip custom-ch-sel" data-slot="3" aria-label="Bar 4 Chord"></select>
+              </div>
             </div>
-            <div class="chip-grid" id="custom-prog-slots">
-              <select class="chip custom-ch-sel" data-slot="0" aria-label="Bar 1 Chord"></select>
-              <select class="chip custom-ch-sel" data-slot="1" aria-label="Bar 2 Chord"></select>
-              <select class="chip custom-ch-sel" data-slot="2" aria-label="Bar 3 Chord"></select>
-              <select class="chip custom-ch-sel" data-slot="3" aria-label="Bar 4 Chord"></select>
-            </div>
-          </div>
+          </details>
         </div>
 
         <div class="panel-card">
@@ -442,10 +442,10 @@
         </div>
       </div>
 
-      <!-- Click-Free Pedalboard Bypass Stomps & Live Studio Mixer -->
-      <div class="panel-card pedalboard-card" style="margin-top:14px;" aria-label="Pedalboard Stomp Bypasses and Studio Mixer">
+      <!-- Unified Pedalboard: 7 Click-Free Stomps + Reverse Reverb + Analog Tremolo + Live Mix -->
+      <div class="panel-card pedalboard-card" style="margin-top:14px;" aria-label="Pedalboard Stomp Bypasses, FX Engines, and Studio Mixer">
         <div class="panel-head">
-          <h2 class="panel-title">Click-Free Pedalboard Stomps &amp; Live Mix (Bi-Directional C Firmware Sync)</h2>
+          <h2 class="panel-title">Pedalboard Stomps, FX Engines &amp; Live Mix (Bi-Directional C Firmware Sync)</h2>
           <span class="rig-val" id="pb-status">ALL 7 PEDALS ACTIVE</span>
         </div>
         <div class="stomp-row" id="stomp-chips">
@@ -457,6 +457,54 @@
           <button type="button" class="chip stomp active" data-byp="5"><span class="stomp-led"></span>FDN Hall</button>
           <button type="button" class="chip stomp active" data-byp="6"><span class="stomp-led"></span>Shimmer</button>
         </div>
+
+        <div class="fx-engines-row">
+          <div>
+            <div class="rig-subhead">
+              <span class="rig-label">Reverse Reverb Engine (3 Modes · Up to 689 ms)</span>
+              <span class="rig-val" id="rig-rev-val">GATE REV · 486 ms</span>
+            </div>
+            <div class="chip-grid cols-3" id="rev-chips">
+              <button type="button" class="chip active" data-rev="0" title="10-tap steep backward-exponential reverse gate rush">Reverse Gate</button>
+              <button type="button" class="chip" data-rev="1" title="Diffused rising reverse bloom cloud">Cloud Bloom</button>
+              <button type="button" class="chip" data-rev="2" title="True dual-head time-reversed backward audio grain">True Backward</button>
+            </div>
+            <div class="rig-sliders">
+              <label class="slider-field">
+                <span class="slider-meta"><span>Reverse Mix</span><strong id="lbl-rev-mix">76%</strong></span>
+                <input type="range" class="gaze-range" id="sl-rev-mix" min="0" max="100" value="76" />
+              </label>
+              <label class="slider-field">
+                <span class="slider-meta"><span>Reverse Time</span><strong id="lbl-rev-time">486 ms</strong></span>
+                <input type="range" class="gaze-range" id="sl-rev-time" min="0" max="100" value="62" />
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <div class="rig-subhead">
+              <span class="rig-label">Analog Amp Tremolo (Tube Bias / Stereo Pan)</span>
+              <span class="rig-val" id="rig-trem-val">SINE · 18%</span>
+            </div>
+            <div class="chip-grid" id="trem-chips">
+              <button type="button" class="chip active" data-trem="0">Sine Bias</button>
+              <button type="button" class="chip" data-trem="1">Triangle</button>
+              <button type="button" class="chip" data-trem="2">Optical Chop</button>
+              <button type="button" class="chip" data-trem="3">Stereo Pan</button>
+            </div>
+            <div class="rig-sliders">
+              <label class="slider-field">
+                <span class="slider-meta"><span>Tremolo Depth</span><strong id="lbl-trem-depth">18%</strong></span>
+                <input type="range" class="gaze-range" id="sl-trem-depth" min="0" max="100" value="18" />
+              </label>
+              <label class="slider-field">
+                <span class="slider-meta"><span>Tremolo Rate</span><strong id="lbl-trem-rate">4.8 Hz</strong></span>
+                <input type="range" class="gaze-range" id="sl-trem-rate" min="0" max="100" value="30" />
+              </label>
+            </div>
+          </div>
+        </div>
+
         <div class="pb-sliders">
           <label class="slider-field">
             <span class="slider-meta"><span>Fuzz Drive</span><strong id="lbl-p-0">78%</strong></span>
@@ -511,140 +559,100 @@
             <input type="range" class="gaze-range pb-sl" data-pid="17" min="0" max="100" value="75" title="0% = vintage 1991 mono wall, 75% = studio stereo, 100% = widescreen" />
           </label>
         </div>
-        <div class="rig-section" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line);">
-          <div class="rig-subhead">
-            <span class="rig-label">Percussion Character (8 Modes · Subtle Kits + Acoustic + Prominent Wall Kits)</span>
-            <span class="rig-val" id="dkit-val">TAPE LOOP</span>
-          </div>
-          <div class="chip-grid cols-4" id="dkit-chips">
-            <button type="button" class="chip" data-dkit="0" title="Full balanced shoegaze kit (kick, snare, toms, cymbals)">Shoegaze Kit</button>
-            <button type="button" class="chip active" data-dkit="1" title="Lo-fi 1991 sampled tape loop: warm muffled kit + heavy wash + 16th tambourine">Tape Loop</button>
-            <button type="button" class="chip" data-dkit="2" title="Percussion-only haze: airy tambourine, brushed shaker &amp; soft distant pulse (no rock backbeat)">Tamb + Shaker</button>
-            <button type="button" class="chip" data-dkit="3" title="Ultra-distant cathedral/warehouse drums pulled back behind the guitars">Submerged</button>
-            <button type="button" class="chip" data-dkit="4" title="90s Live Room acoustic kit: felt-beater kick, pitch-drop snare head, bronze metallic hats/cymbals &amp; room wash">Live Room</button>
-            <button type="button" class="chip" data-dkit="5" title="Bronze Wash atmospheric kit: deep pitch-drop snare, long shimmering bronze cymbals &amp; tambourine in hall">Bronze Wash</button>
-            <button type="button" class="chip" data-dkit="6" title="Spacious slow-breathing half-time boom groove: heavy 26-inch kick, deep beat-3 snare bloom, rolling floor-tom swells &amp; diffused stairwell chamber">Slam Room</button>
-            <button type="button" class="chip" data-dkit="7" title="Booming motorik thunder wall: pounding floor &amp; rack toms, heavy 26-inch kick, deep snare &amp; diffused low-end stairwell boom chamber">Thunder Wall</button>
-          </div>
-        </div>
       </div>
 
-      <!-- 12 Handcrafted Preset Songs + Live Song Form Timeline + User Saved Rigs -->
-      <div class="panel-card" style="margin-top:14px;">
-        <div class="panel-head">
-          <h2 class="panel-title">12 Preset Shoegaze Songs (P1–P12) · Click Any Section Below to Jump Live</h2>
-          <span class="enc-sub" id="song-mode-badge">P1: HOLLOW WALL</span>
-        </div>
-        <div class="form-timeline" id="form-timeline" aria-label="24-Bar Song Form Timeline">
-          <button type="button" class="form-seg active" data-jump="0" title="Jump to INTRO (Bars 1–4)"><div class="seg-fill"></div><span>INTRO · 1–4</span></button>
-          <button type="button" class="form-seg" data-jump="1" title="Jump to VERSE (Bars 5–12)"><div class="seg-fill"></div><span>VERSE · 5–12</span></button>
-          <button type="button" class="form-seg" data-jump="2" title="Jump to WALL! Chorus (Bars 13–20)"><div class="seg-fill"></div><span>WALL! · 13–20</span></button>
-          <button type="button" class="form-seg" data-jump="3" title="Jump to HAZE Bridge (Bars 21–24)"><div class="seg-fill"></div><span>HAZE · 21–24</span></button>
-        </div>
-        <div class="chip-grid" id="song-chips">
-          <button type="button" class="chip active" data-song="0">P1 Hollow Wall</button>
-          <button type="button" class="chip" data-song="1">P2 Crimson Doze</button>
-          <button type="button" class="chip" data-song="2">P3 Swoon Trance</button>
-          <button type="button" class="chip" data-song="3">P4 Drifts When</button>
-          <button type="button" class="chip" data-song="4">P5 Soulhaze Sky</button>
-          <button type="button" class="chip" data-song="5">P6 Mist Trail</button>
-          <button type="button" class="chip" data-song="6">P7 Warm Tape Hug</button>
-          <button type="button" class="chip" data-song="7">P8 Sunlit Abyss</button>
-          <button type="button" class="chip" data-song="8">P9 Velvet Loom</button>
-          <button type="button" class="chip" data-song="9">P10 Sugar Blur</button>
-          <button type="button" class="chip" data-song="10">P11 Pink Static</button>
-          <button type="button" class="chip" data-song="11">P12 Soft Tremor</button>
-        </div>
-        <div class="saved-rigs-bar">
-          <div class="rig-subhead">
-            <span class="rig-label">My Saved Rigs (Browser Storage · Export / Import JSON)</span>
-            <div style="display:flex;gap:6px;">
-              <button type="button" class="chip" id="btn-save-rig" style="padding:3px 10px;font-size:0.66rem;">+ Save Current Rig</button>
-              <button type="button" class="chip" id="btn-export-rigs" style="padding:3px 10px;font-size:0.66rem;">Export JSON</button>
-              <button type="button" class="chip" id="btn-import-rigs" style="padding:3px 10px;font-size:0.66rem;">Import JSON</button>
-            </div>
+      <!-- Collapsible Drawer (Open by Default): 16-Step Beat, Guitar Strum & Bass Loop Studio -->
+      <details class="panel-card studio-drawer" open>
+        <summary class="drawer-summary">
+          <div class="drawer-summary-left">
+            <h2 class="panel-title">16-Step Beat &amp; Loop Studio (Program Guitar Strums, Bass &amp; Drums Live)</h2>
           </div>
-          <div class="saved-rigs-list" id="saved-rigs-list"></div>
-        </div>
-      </div>
-
-      <!-- 16-Step Beat, Guitar Strum & Bass Loop Studio -->
-      <div class="panel-card" style="margin-top:14px;">
-        <div class="panel-head">
-          <h2 class="panel-title">16-Step Beat &amp; Loop Studio (Click Cells to Program Your Own Guitar Strums, Bass &amp; Drums Live)</h2>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <span class="drawer-toggle"><span class="lbl-hide">Hide ▴</span><span class="lbl-show">Show ▾</span></span>
+        </summary>
+        <div class="drawer-body">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
             <button type="button" class="chip" id="btn-seq-gaze" style="padding:3px 9px;font-size:0.66rem;" title="Classic driving shoegaze beat &amp; strum loop">Shoegaze Beat</button>
             <button type="button" class="chip" id="btn-seq-haze" style="padding:3px 9px;font-size:0.66rem;" title="Minimal dreamy pulse &amp; airy tambourine/hat loop">Minimal Haze</button>
             <button type="button" class="chip" id="btn-seq-clear" style="padding:3px 9px;font-size:0.66rem;" title="Clear all 16 steps to build a loop from scratch">Clear Loop</button>
           </div>
+          <div class="seq-grid" id="seq-grid" aria-label="16-Step Shoegaze Pattern Sequencer"></div>
         </div>
-        <div class="seq-grid" id="seq-grid" aria-label="16-Step Shoegaze Pattern Sequencer"></div>
-      </div>
+      </details>
 
-      <!-- Quick Performance Deck: 8 Shoegaze Styles + Generative Modes + Live Punch-In FX -->
-      <div class="perf-deck">
-        <div class="panel-card">
-          <div class="panel-head">
-            <h2 class="panel-title">8 Shoegaze Synth Styles &amp; 16 Presets</h2>
+      <!-- Collapsible Drawer (Open by Default): 8 Shoegaze Styles, 16 Presets, Generative & Live Punch-In FX -->
+      <details class="panel-card studio-drawer" open>
+        <summary class="drawer-summary">
+          <div class="drawer-summary-left">
+            <h2 class="panel-title">Synth Presets (16), Generative Engine &amp; Live Punch-In FX</h2>
             <span class="enc-sub" id="preset-hint">Style: LOVELORN</span>
           </div>
-          <div class="chip-grid" id="style-chips">
-            <button type="button" class="chip active" data-preset="0">01 Lovelorn</button>
-            <button type="button" class="chip" data-preset="1">02 Swoon-Dub</button>
-            <button type="button" class="chip" data-preset="2">03 Soulhaze</button>
-            <button type="button" class="chip" data-preset="3">04 Elsewhere</button>
-            <button type="button" class="chip" data-preset="4">05 Somewhen</button>
-            <button type="button" class="chip" data-preset="5">06 Blackgaze</button>
-            <button type="button" class="chip" data-preset="6">07 Driftcloud</button>
-            <button type="button" class="chip" data-preset="7">08 Neogaze</button>
-          </div>
-          <div class="alt-preset-row">
-            <label for="alt-preset-select">All 16 Synth Presets:</label>
-            <select id="alt-preset-select">
-              <option value="0">01 — LOVELORN (Crimson Glide Wall)</option>
-              <option value="1">02 — SWOON-DUB (Swung Baggy Gaze)</option>
-              <option value="2">03 — SOULHAZE (Cathedral Dream Haze)</option>
-              <option value="3">04 — ELSEWHERE (12-String Jangle Fuzz)</option>
-              <option value="4">05 — SOMEWHEN (Warm Tape Hug)</option>
-              <option value="5">06 — BLACKGAZE (Tremolo Wall Abyss)</option>
-              <option value="6">07 — DRIFTCLOUD (Beatless Tape Clouds)</option>
-              <option value="7">08 — NEOGAZE (Detuned Bedroom Gaze)</option>
-              <option value="8">09 — WHILE ASLEEP (Chromatic Mediant Wall)</option>
-              <option value="9">10 — FROM HERE (96% Reverse-Bloom Vacuum)</option>
-              <option value="10">11 — ALYSIA (Liquid Chorus Maj7)</option>
-              <option value="11">12 — MIST TRAIL (Bright Open-Chord Swirl)</option>
-              <option value="12">13 — SUNDRENCH (Euphoric Major Post-Gaze)</option>
-              <option value="13">14 — HALO VEGA (Ethereal Shimmer Hall)</option>
-              <option value="14">15 — SWIRL HAZE (Heavy Woolly Fuzz)</option>
-              <option value="15">16 — ALL U NEED (126 BPM Octave Glide)</option>
-            </select>
-          </div>
-        </div>
+          <span class="drawer-toggle"><span class="lbl-hide">Hide ▴</span><span class="lbl-show">Show ▾</span></span>
+        </summary>
+        <div class="drawer-body">
+          <div class="perf-deck" style="margin-top:0;">
+            <div>
+              <div class="rig-subhead">
+                <span class="rig-label">8 Shoegaze Synth Styles &amp; 16 Presets</span>
+              </div>
+              <div class="chip-grid" id="style-chips">
+                <button type="button" class="chip active" data-preset="0">01 Lovelorn</button>
+                <button type="button" class="chip" data-preset="1">02 Swoon-Dub</button>
+                <button type="button" class="chip" data-preset="2">03 Soulhaze</button>
+                <button type="button" class="chip" data-preset="3">04 Elsewhere</button>
+                <button type="button" class="chip" data-preset="4">05 Somewhen</button>
+                <button type="button" class="chip" data-preset="5">06 Blackgaze</button>
+                <button type="button" class="chip" data-preset="6">07 Driftcloud</button>
+                <button type="button" class="chip" data-preset="7">08 Neogaze</button>
+              </div>
+              <div class="alt-preset-row">
+                <label for="alt-preset-select">All 16 Synth Presets:</label>
+                <select id="alt-preset-select">
+                  <option value="0">01 — LOVELORN (Crimson Glide Wall)</option>
+                  <option value="1">02 — SWOON-DUB (Swung Baggy Gaze)</option>
+                  <option value="2">03 — SOULHAZE (Cathedral Dream Haze)</option>
+                  <option value="3">04 — ELSEWHERE (12-String Jangle Fuzz)</option>
+                  <option value="4">05 — SOMEWHEN (Warm Tape Hug)</option>
+                  <option value="5">06 — BLACKGAZE (Tremolo Wall Abyss)</option>
+                  <option value="6">07 — DRIFTCLOUD (Beatless Tape Clouds)</option>
+                  <option value="7">08 — NEOGAZE (Detuned Bedroom Gaze)</option>
+                  <option value="8">09 — WHILE ASLEEP (Chromatic Mediant Wall)</option>
+                  <option value="9">10 — FROM HERE (96% Reverse-Bloom Vacuum)</option>
+                  <option value="10">11 — ALYSIA (Liquid Chorus Maj7)</option>
+                  <option value="11">12 — MIST TRAIL (Bright Open-Chord Swirl)</option>
+                  <option value="12">13 — SUNDRENCH (Euphoric Major Post-Gaze)</option>
+                  <option value="13">14 — HALO VEGA (Ethereal Shimmer Hall)</option>
+                  <option value="14">15 — SWIRL HAZE (Heavy Woolly Fuzz)</option>
+                  <option value="15">16 — ALL U NEED (126 BPM Octave Glide)</option>
+                </select>
+              </div>
+            </div>
 
-        <div class="panel-card">
-          <div class="panel-head">
-            <h2 class="panel-title">Generative Engine &amp; Live Punch-In FX</h2>
-            <button type="button" class="chip active" id="btn-evolve-toggle" style="padding:4px 9px;font-size:0.66rem;">EVOLVE: ON</button>
+            <div>
+              <div class="rig-subhead">
+                <span class="rig-label">Generative Engine &amp; Live Punch-In FX</span>
+                <button type="button" class="chip active" id="btn-evolve-toggle" style="padding:3px 9px;font-size:0.64rem;">EVOLVE: ON</button>
+              </div>
+              <div class="gen-row" id="gen-chips">
+                <button type="button" class="chip active" data-gen="0">GAZE</button>
+                <button type="button" class="chip" data-gen="1">EUCLID</button>
+                <button type="button" class="chip" data-gen="2">MARKOV</button>
+                <button type="button" class="chip" data-gen="3">TURING</button>
+                <button type="button" class="chip" data-gen="4">DRIFT</button>
+                <button type="button" class="chip" data-gen="5">ANSWER</button>
+              </div>
+              <div class="chip-grid cols-3" id="punch-chips">
+                <button type="button" class="chip" data-punch="1" title="Hold for Tape Motor Pitch Stop">Tape Stop</button>
+                <button type="button" class="chip" data-punch="2" title="Hold for 100% Reverse-Reverb Swell">Bloom Max</button>
+                <button type="button" class="chip" data-punch="4" title="Hold for Octave Fuzz Scream">Octave Fuzz</button>
+                <button type="button" class="chip" data-punch="8" title="Hold for 16th-Note Tremolo Gate Chopper">Trem Gate</button>
+                <button type="button" class="chip" data-punch="16" title="Hold for Underwater Cabinet Low-Pass Sweep">LPF Wash</button>
+                <button type="button" class="chip" data-punch="32" title="Hold to Drop Drums while Wall Soars">Drum Drop</button>
+              </div>
+              <button type="button" class="chip" id="btn-cloud-freeze" style="width:100%;margin-top:6px;padding:6px 10px;" title="Latch an infinite frozen cathedral reverb cloud — play live keys or vocal leads over it! (Hardware: SEL + B3)">Cloud Freeze: OFF</button>
+            </div>
           </div>
-          <div class="gen-row" id="gen-chips">
-            <button type="button" class="chip active" data-gen="0">GAZE</button>
-            <button type="button" class="chip" data-gen="1">EUCLID</button>
-            <button type="button" class="chip" data-gen="2">MARKOV</button>
-            <button type="button" class="chip" data-gen="3">TURING</button>
-            <button type="button" class="chip" data-gen="4">DRIFT</button>
-            <button type="button" class="chip" data-gen="5">ANSWER</button>
-          </div>
-          <div class="chip-grid cols-3" id="punch-chips">
-            <button type="button" class="chip" data-punch="1" title="Hold for Tape Motor Pitch Stop">Tape Stop</button>
-            <button type="button" class="chip" data-punch="2" title="Hold for 100% Reverse-Reverb Swell">Bloom Max</button>
-            <button type="button" class="chip" data-punch="4" title="Hold for Octave Fuzz Scream">Octave Fuzz</button>
-            <button type="button" class="chip" data-punch="8" title="Hold for 16th-Note Tremolo Gate Chopper">Trem Gate</button>
-            <button type="button" class="chip" data-punch="16" title="Hold for Underwater Cabinet Low-Pass Sweep">LPF Wash</button>
-            <button type="button" class="chip" data-punch="32" title="Hold to Drop Drums while Wall Soars">Drum Drop</button>
-          </div>
-          <button type="button" class="chip" id="btn-cloud-freeze" style="width:100%;margin-top:6px;padding:6px 10px;" title="Latch an infinite frozen cathedral reverb cloud — play live keys or vocal leads over it! (Hardware: SEL + B3)">Cloud Freeze: OFF</button>
         </div>
-      </div>
+      </details>
     </section>
 
     <!-- Editorial Section 1: The 8 Shoegaze Worlds -->
@@ -808,13 +816,13 @@
         <div class="ref-card">
           <h3>Hardware Panel Cheat Sheet</h3>
           <table class="ref-table">
-            <tr><td>HOME · K1–K4</td><td>GLIDE · FUZZ · <strong>OP2</strong> (0–100%) · WASH</td></tr>
-            <tr><td>FX (cycles 5×)</td><td>FX-A: REV-B, FUZZ, OCTAV, CABLP · FX-B: CHOR, DELAY, HALL, SHIMR · <strong>GTR+</strong>: GTR (6 models), REVM (GATE/BLOOM/BACK), TRMD, TRMR · <strong>BYP</strong>: 7-pedal bypass · <strong>PADS</strong>: 6 chord pads</td></tr>
+            <tr><td>HOME (2×)</td><td>HOME: GLIDE · FUZZ · <strong>OP2</strong> · WASH · <strong>BAND</strong> (2×): GTR · LVOC · KIT · SCEN</td></tr>
+            <tr><td>FX (cycles 4×)</td><td>FX-A: REV-B, FUZZ, OCTAV, CABLP · FX-B: CHOR, DELAY, HALL, SHIMR · <strong>GTR+</strong>: GTR (6 models), REVM (GATE/BLOOM/BACK), TRMD, TRMR · <strong>BYP</strong>: 7-pedal bypass</td></tr>
             <tr><td>LFO · K1–K4</td><td>RATE · DEPTH · <strong>OP2</strong> (0–100%) · WOBBLE</td></tr>
             <tr><td>EDIT · ALGO</td><td>DETUN, OP2RT, OP3LV, OP4FB · ALGO encoder picks 1–8</td></tr>
-            <tr><td>SEQ · PLAY · REC</td><td>K1 BPM · <strong>K2 SONG (P1–P8 / #01–#99)</strong> · K3 DRUMS · K4 LEAD · REC generates new song</td></tr>
+            <tr><td>SEQ (4×) · PLAY · REC</td><td>SEQ: BPM, SONG (P1–P12/#), DRUMS, KIT · SEQ2: SLOT, LLVL, LOCT, LVOC · SONG &amp; SMAP · REC records steps</td></tr>
             <tr><td>SEL + Low Keys</td><td>Live SLOOP-style Punch-In FX (F3–A#3) · SEL + C4–B4 transposes key</td></tr>
-            <tr><td>ARP · K1–K4</td><td>STRUM speed · Single-key CHORD (SUS2/MAJ7/ADD9/M11/OPEN5) · ARP · SWING</td></tr>
+            <tr><td>ARP (cycles 3×)</td><td>ARP: STRUM, CHORD, ARP, SWING · <strong>MYCH</strong> (2×): 4-Bar Chords · <strong>PADS</strong> (3×): 6 live chord pads</td></tr>
             <tr><td>SAVE</td><td>Persists live patch, preset, octave, MIDI ch &amp; generator to flash</td></tr>
           </table>
         </div>
@@ -833,7 +841,7 @@ python3 tools/fm1_install.py --info   # -> FM-1_960
 # 3. USB Rescue (always available)
 # Hold OCT- while switching on -> enters USB updater cleanly</pre>
           <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;">
-            <a class="ctl-btn primary" id="bottom-dl-btn" href="gaze-fm1.fwsc" download="gaze-fm1-0.8-beta.fwsc">Download gaze-fm1-0.8-beta.fwsc</a>
+            <a class="ctl-btn primary" id="bottom-dl-btn" href="gaze-fm1.fwsc" download="gaze-fm1-0.9-beta.fwsc">Download gaze-fm1-0.9-beta.fwsc</a>
             <a class="ctl-btn" href="#emulator">Back to Emulator</a>
           </div>
         </div>
@@ -841,19 +849,34 @@ python3 tools/fm1_install.py --info   # -> FM-1_960
     </section>
 
     <section class="editorial" id="about-note" style="margin-top:22px;">
-      <div class="ref-card" style="text-align:left;">
-        <h3 style="margin-bottom:8px;">A Note from the Creator</h3>
-        <p style="margin:0 0 10px;font-size:0.86rem;color:var(--ink-muted);line-height:1.65;">
-          Shoegaze has limitless variety — from whisper-quiet ambient haze to towering walls of fuzz — and GAZE-1 simply hopes to capture some of it in a pocket synth. The developer is neither a professional coder nor a shoegaze master; this project is an experiment built out of love for the sound. Suggestions, bug reports, issues, and forks from the repository (<code>sfrey/gaze-fm1</code>) are always warmly welcome.
-        </p>
-        <p style="margin:0;font-size:0.82rem;color:var(--ink-muted);line-height:1.6;">
-          <strong style="color:#ffd6e5;">Contributors:</strong> <code>sfrey</code>, <strong>Gemini</strong>, <strong>Claude</strong>, and <strong>Muse</strong> — built on top of the open-source M-VAVE FM-1 bare-metal SDK (<code>zvenson/dinghy</code>).
-        </p>
+      <div class="ref-grid">
+        <div class="ref-card" style="text-align:left;">
+          <h3 style="margin-bottom:8px;">About GAZE-1</h3>
+          <p class="hero-lead" style="font-size:0.86rem;line-height:1.65;">
+            <strong>GAZE-1 v0.9 beta</strong> turns the M-VAVE FM-1 into a dual-amp stereo shoegaze synthesizer, full pedalboard, and 3-section generative song machine.
+            Built around crimson-haze glide strumming, 6 modeled guitars, 3-mode reverse reverb, modulated cathedral hall, analog amp tremolo, 6 live chord pads, and a glide whammy bar —
+            running bit-for-bit in pure integer C on hardware and right here via WebAssembly.
+          </p>
+          <div class="hero-specs">
+            <span><strong>Flash</strong> 117.2 KB / 581 KB</span>
+            <span><strong>Engine</strong> Dual-Amp Stereo · Modulated FDN · Bus Glue</span>
+            <span><strong>Live</strong> 6 Chord Pads · 3 Scenes · 7 Stomp Bypasses</span>
+          </div>
+        </div>
+        <div class="ref-card" style="text-align:left;">
+          <h3 style="margin-bottom:8px;">A Note from the Creator</h3>
+          <p style="margin:0 0 10px;font-size:0.86rem;color:var(--ink-muted);line-height:1.65;">
+            Shoegaze has limitless variety — from whisper-quiet ambient haze to towering walls of fuzz — and GAZE-1 simply hopes to capture some of it in a pocket synth. The developer is neither a professional coder nor a shoegaze master; this project is an experiment built out of love for the sound. Suggestions, bug reports, issues, and forks from the repository (<code>sfrey/gaze-fm1</code>) are always warmly welcome.
+          </p>
+          <p style="margin:0;font-size:0.82rem;color:var(--ink-muted);line-height:1.6;">
+            <strong style="color:#ffd6e5;">Contributors:</strong> <code>sfrey</code>, <strong>Gemini</strong>, <strong>Claude</strong>, and <strong>Muse</strong> — built on top of the open-source M-VAVE FM-1 bare-metal SDK (<code>zvenson/dinghy</code>).
+          </p>
+        </div>
       </div>
     </section>
 
     <footer>
-      <span>GAZE-1 v0.8 beta · GPL-3.0-only · Pure-integer M-VAVE FM-1 firmware &amp; WebAssembly studio.</span>
+      <span>GAZE-1 v0.9 beta · GPL-3.0-only · Pure-integer M-VAVE FM-1 firmware &amp; WebAssembly studio.</span>
       <span style="display:flex;gap:8px;flex-wrap:wrap;">
         <button type="button" class="btn-doc" id="btn-open-manual-foot">Full User Manual</button>
         <button type="button" class="btn-doc" id="btn-open-cheatsheet-foot">Full 1-Page Cheat Sheet</button>
@@ -864,7 +887,7 @@ python3 tools/fm1_install.py --info   # -> FM-1_960
   <dialog id="manual-modal" style="max-width:860px;width:94vw;max-height:88vh;background:#160c12;color:#f6eae4;border:1px solid rgba(255,118,168,0.42);border-radius:14px;padding:0;box-shadow:0 24px 64px rgba(0,0,0,0.75);">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;border-bottom:1px solid rgba(255,255,255,0.1);position:sticky;top:0;background:#160c12;z-index:2;flex-wrap:wrap;">
       <div class="doc-modal-tabs">
-        <button type="button" class="doc-tab-btn active" id="doc-tab-manual">Full User Manual (v0.8 beta)</button>
+        <button type="button" class="doc-tab-btn active" id="doc-tab-manual">Full User Manual (v0.9 beta)</button>
         <button type="button" class="doc-tab-btn" id="doc-tab-cheatsheet">Full 1-Page Cheat Sheet</button>
       </div>
       <button type="button" class="chip" id="btn-close-manual" style="padding:4px 12px;">Close ✕</button>

@@ -34,7 +34,7 @@ enum {
 
 static const char *const PAGE_NAMES[PAGE_COUNT] = {
     "HOME", "FX-A", "FX-B", "GTR+", "ENV", "LFO", "EDIT", "SEQ", "ARP", "GLO",
-    "PERF", "BYP",  "BYP2", "PADS", "SEQ2", "MYCH", "STUD", "SONG", "SMAP"
+    "BAND", "BYP",  "BYP2", "PADS", "SEQ2", "MYCH", "STUD", "SONG", "SMAP"
 };
 
 /* Loveless Crimson-Rose Darkroom RGB565 palette */
@@ -93,6 +93,9 @@ static void ui_toast(const char *msg, uint32_t now_ms)
     g_ui.toast_msg[i] = 0;
     g_ui.toast_until_ms = now_ms + 1600u;
     g_ui.dirty_mask |= 8u;
+#ifdef FM1_LIVE_SUPPORT
+    fm1_live_sr_say(1u, g_ui.toast_msg);
+#endif
 }
 
 /* Strip 0 (y=0..41): Header — Preset Name, Page Badge, Song Section & BPM */
@@ -137,13 +140,39 @@ static void ui_draw_header(void)
 #endif
 
     /* Page pill on top right */
-    cv_rect(182, 4, 52, 18, CG_CARD);
-    cv_rect(182, 4, 52, 1, CG_ROSE);
+    cv_rect(182, 3, 52, 19, CG_CARD);
+    cv_rect(182, 3, 52, 1, CG_ROSE);
     cv_rect(182, 21, 52, 1, CG_BORDER);
     {
-        const char *pn = PAGE_NAMES[g_ui.page % PAGE_COUNT];
+        uint8_t pg = g_ui.page % PAGE_COUNT;
+        const char *pn = PAGE_NAMES[pg];
         int32_t tw = text_w(&FONT_S, pn);
-        cv_text(182 + (52 - tw) / 2, 5, &FONT_S, pn, CG_ROSE_HI);
+        cv_text(182 + (52 - tw) / 2, 4, &FONT_S, pn, CG_ROSE_HI);
+        /* Tiny sub-page breadcrumb dots for multi-press buttons (HOME:2, FX:4, SEQ:4, ARP:3, GLO:2) */
+        uint8_t p_tot = 1u, p_idx = 0u;
+        if (pg == PAGE_HOME)           { p_tot = 2u; p_idx = 0u; }
+        else if (pg == PAGE_HOME_2)    { p_tot = 2u; p_idx = 1u; }
+        else if (pg == PAGE_FX_A)      { p_tot = 4u; p_idx = 0u; }
+        else if (pg == PAGE_FX_B)      { p_tot = 4u; p_idx = 1u; }
+        else if (pg == PAGE_FX_C)      { p_tot = 4u; p_idx = 2u; }
+        else if (pg == PAGE_FX_BYP1)   { p_tot = 4u; p_idx = 3u; }
+        else if (pg == PAGE_SEQ)       { p_tot = 4u; p_idx = 0u; }
+        else if (pg == PAGE_SEQ_2)     { p_tot = 4u; p_idx = 1u; }
+        else if (pg == PAGE_SEQ_3)     { p_tot = 4u; p_idx = 2u; }
+        else if (pg == PAGE_SEQ_4)     { p_tot = 4u; p_idx = 3u; }
+        else if (pg == PAGE_ARP)       { p_tot = 3u; p_idx = 0u; }
+        else if (pg == PAGE_ARP_2)     { p_tot = 3u; p_idx = 1u; }
+        else if (pg == PAGE_FX_PADS)   { p_tot = 3u; p_idx = 2u; }
+        else if (pg == PAGE_GLO)       { p_tot = 2u; p_idx = 0u; }
+        else if (pg == PAGE_GLO_2)     { p_tot = 2u; p_idx = 1u; }
+        if (p_tot > 1u) {
+            int32_t d_w = (int32_t)p_tot * 7 - 3;
+            int32_t dx0 = 182 + (52 - d_w) / 2;
+            uint8_t di;
+            for (di = 0u; di < p_tot; di++) {
+                cv_rect(dx0 + (int32_t)di * 7, 18, 4, 2, (di == p_idx) ? CG_AMBER : CG_BORDER);
+            }
+        }
     }
 
     /* Second row: Style name + Song Section / Play status + BPM */
@@ -536,6 +565,9 @@ static void ui_draw_knob_card(uint32_t idx, const char *label, const char *val_s
 }
 
 /* Strip 2 (y=108..171, h=64): 4 Tactile Knob Cards (K1..K4) */
+static const char *g_sr_lbl[4];
+static char g_sr_val[4][10];
+
 static void ui_draw_knobs(void)
 {
     const char *lbl[4];
@@ -554,15 +586,15 @@ static void ui_draw_knobs(void)
             lbl[3] = "WASH";  ui_fmt_u(vstr[3], g_patch.wash);    pct[3] = g_patch.wash;
             break;
         case PAGE_HOME_2: {
-            static const char *const SEC_S[4] = { "INTR", "VRSE", "WALL", "HAZE" };
-            static const char *const BT_S[3]  = { "GAZE", "HAZE", "CLR" };
-            lbl[0] = "SECT"; vstr[0][0] = 0; ui_str_cat(vstr[0], SEC_S[g_song.section & 3u], 10u); pct[0] = ((g_song.section & 3u) * 100u) / 3u; hi[0] = 1;
-            lbl[1] = "CHRD"; vstr[1][0] = 0; ui_str_cat(vstr[1], g_custom_prog_on ? "ON" : "OFF", 10u); pct[1] = g_custom_prog_on ? 100u : 0u;
-            lbl[2] = "BEAT"; vstr[2][0] = 0; ui_str_cat(vstr[2], BT_S[g_ui.hw_beat_tpl % 3u], 10u); pct[2] = ((g_ui.hw_beat_tpl % 3u) * 100u) / 2u;
-            lbl[3] = "WHAM";
-            vstr[3][0] = 0;
-            ui_str_cat(vstr[3], g_whammy_target < -50 ? "DIVE" : (g_whammy_target > 50 ? "PULL" : "0.0"), 10u);
-            pct[3] = (uint32_t)((g_whammy_target + 1000) * 100 / 1500);
+            static const char *const SC_S[4] = { "AUTO", "VRSE", "WALL", "BRDG" };
+            lbl[0] = "GTR";  vstr[0][0] = 0; ui_str_cat(vstr[0], GTR_SHORT[g_patch.guitar_model % GTR_NMODELS], 10u);
+            pct[0] = ((g_patch.guitar_model % GTR_NMODELS) * 100u) / (GTR_NMODELS - 1u); hi[0] = 1;
+            lbl[1] = "LVOC"; vstr[1][0] = 0; ui_str_cat(vstr[1], LEAD_SHORT[g_patch.lead_voice % LEAD_NVOICES], 10u);
+            pct[1] = ((g_patch.lead_voice % LEAD_NVOICES) * 100u) / (LEAD_NVOICES - 1u);
+            lbl[2] = "KIT";  vstr[2][0] = 0; ui_str_cat(vstr[2], DKIT_SHORT[g_patch.drum_kit % DKIT_NMODES], 10u);
+            pct[2] = ((g_patch.drum_kit % DKIT_NMODES) * 100u) / 7u;
+            lbl[3] = "SCEN"; vstr[3][0] = 0; ui_str_cat(vstr[3], SC_S[g_song.scene & 3u], 10u);
+            pct[3] = ((g_song.scene & 3u) * 100u) / 3u;
             break;
         }
         case PAGE_FX_A:
@@ -716,10 +748,41 @@ static void ui_draw_knobs(void)
             break;
     }
 
-    for (i = 0u; i < 4u; i++)
+    for (i = 0u; i < 4u; i++) {
+        uint32_t k = 0u;
+        g_sr_lbl[i] = lbl[i];
+        while (vstr[i][k] && k < 9u) { g_sr_val[i][k] = vstr[i][k]; k++; }
+        g_sr_val[i][k] = 0;
         ui_draw_knob_card(i, lbl[i], vstr[i], pct[i], hi[i]);
+    }
 
     cv_blit(0u, 108u);
+}
+
+static void ui_format_where(char *dst, uint32_t max_len)
+{
+    uint32_t i;
+    char num[8];
+    dst[0] = 0;
+    ui_str_cat(dst, PAGE_NAMES[g_ui.page % PAGE_COUNT], max_len);
+    ui_str_cat(dst, ", ", max_len);
+    if (g_song.preset_song < GAZE_NSONGS) {
+        ui_str_cat(dst, "P", max_len);
+        ui_fmt_u(num, (uint32_t)g_song.preset_song + 1u);
+        ui_str_cat(dst, num, max_len);
+        ui_str_cat(dst, " ", max_len);
+        ui_str_cat(dst, GAZE_PRESET_SONGS[g_song.preset_song].title, max_len);
+    } else {
+        ui_str_cat(dst, g_patch.name, max_len);
+    }
+    for (i = 0u; i < 4u; i++) {
+        if (g_sr_lbl[i] && g_sr_lbl[i][0]) {
+            ui_str_cat(dst, ", ", max_len);
+            ui_str_cat(dst, g_sr_lbl[i], max_len);
+            ui_str_cat(dst, " ", max_len);
+            ui_str_cat(dst, g_sr_val[i], max_len);
+        }
+    }
 }
 
 /* Strip 3 (y=176..239, h=64): Live 27-Key Keyboard + Bottom Status / Toast */
@@ -816,7 +879,7 @@ static void ui_boot_splash(void)
     cv_begin(240u, 64u, CG_BG);
     {
         const char *t1 = "GAZE-1";
-        const char *t2 = "SHOEGAZE SYNTH v0.8 BETA";
+        const char *t2 = "SHOEGAZE SYNTH v0.9 BETA";
         int32_t w1 = text_w(&FONT_L, t1);
         int32_t w2 = text_w(&FONT_S, t2);
         cv_text((240 - w1) / 2, 8,  &FONT_L, t1, CG_CREAM);

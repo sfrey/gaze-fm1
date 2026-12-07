@@ -80,36 +80,38 @@ static inline int32_t gaze_guitar_model(uint32_t ph, uint32_t dt, uint32_t inv_d
     int32_t saw = gaze_polyblep_saw(ph, dt, inv_dt);
     switch (model) {
         case GTR_JAGUAR: {
-            /* Fender Jaguar bright bridge pickup (beta ~ 0.14): snappy jangle comb + biting treble */
+            /* Panther short-scale bright bridge pickup (beta ~ 0.14): crisp jangle comb + biting 3rd harmonic */
             int32_t comb = saw - gaze_polyblep_saw(ph + 601295421u, dt, inv_dt);
-            return clamp16((comb * 22 + saw * 8) >> 5);
+            int32_t s3 = gaze_sine(ph * 3u);
+            return clamp16((comb * 20 + saw * 6 + s3 * 6) >> 5);
         }
         case GTR_RICK12: {
-            /* Rickenbacker 360/12 toaster pickup (beta ~ 0.19): hollow chime comb + glossy octave */
+            /* Chime 12-Str octave-paired pickup (beta ~ 0.19): hollow chime comb + true octave-up saw/sine pair */
             int32_t comb = saw - gaze_polyblep_saw(ph + 816043786u, dt, inv_dt);
+            int32_t oct_saw = gaze_polyblep_saw(ph << 1, dt << 1, inv_dt >> 1);
             int32_t s2 = gaze_sine(ph << 1);
-            return clamp16((comb * 18 + s2 * 10 + saw * 4) >> 5);
+            return clamp16((comb * 13 + oct_saw * 11 + s2 * 8) >> 5);
         }
         case GTR_ACOUSTIC: {
-            /* Warm flat-top acoustic steel-string: bridge-saddle comb (beta ~ 0.18) + woody body */
+            /* Warm flat-top acoustic steel-string: woody hollow fundamental + gentle 2nd harmonic */
             int32_t comb = saw - gaze_polyblep_saw(ph + 773094113u, dt, inv_dt);
             int32_t s1 = gaze_sine(ph);
             int32_t s2 = gaze_sine(ph << 1);
-            return clamp16((s1 * 12 + comb * 14 + s2 * 6) >> 5);
+            return clamp16((s1 * 15 + comb * 10 + s2 * 7) >> 5);
         }
         case GTR_TELE: {
-            /* Telecaster angled bridge pickup (beta ~ 0.11): twangy nasal comb + woody bark */
+            /* Twang Bridge angled pickup (beta ~ 0.11): taut nasal comb + punchy woody midrange bark */
             int32_t comb = saw - gaze_polyblep_saw(ph + 472446403u, dt, inv_dt);
-            return clamp16((comb * 24 + saw * 6) >> 5);
+            return clamp16((comb * 26 + saw * 6) >> 5);
         }
         case GTR_BARITONE: {
-            /* Heavy Baritone / Bass VI neck-middle pickup (beta ~ 0.27): deep hollow snap + weight */
+            /* Heavy Baritone neck pickup (beta ~ 0.27): deep hollow fundamental + thick low-mid body */
             int32_t comb = saw - gaze_polyblep_saw(ph + 1159641170u, dt, inv_dt);
             int32_t s1 = gaze_sine(ph);
-            return clamp16((comb * 17 + s1 * 13 + saw * 3) >> 5);
+            return clamp16((comb * 14 + s1 * 16 + saw * 2) >> 5);
         }
         default: {
-            /* GTR_JAZZMASTER: wide-bobbin neck/middle single-coil (beta ~ 0.22) — warm hollow woody midrange */
+            /* Glidemaster wide-bobbin neck/middle single-coil (beta ~ 0.22): warm hollow velvety midrange */
             int32_t comb = saw - gaze_polyblep_saw(ph + 944892805u, dt, inv_dt);
             int32_t s1 = gaze_sine(ph);
             return clamp16((comb * 20 + s1 * 9 + saw * 4) >> 5);
@@ -409,6 +411,12 @@ static volatile int32_t g_rand_fuzz_off      = 0;
 static volatile int32_t g_rand_cab_off       = 0;
 static volatile int32_t g_rand_trem_dp_off   = 0;
 static volatile int32_t g_rand_trem_rt_off   = 0;
+static volatile int32_t g_rand_rev_off       = 0;
+static volatile int32_t g_rand_cho_off       = 0;
+static volatile int32_t g_rand_dly_off       = 0;
+static volatile int32_t g_rand_hall_off      = 0;
+static volatile int32_t g_rand_shim_off      = 0;
+static volatile int32_t g_rand_wow_off       = 0;
 static volatile uint32_t g_dsp_us = 0;
 static volatile uint32_t g_dsp_peak_us = 0;
 
@@ -684,20 +692,20 @@ static void app_audio(int32_t *out, uint32_t n)
     int32_t p_fuzz = g_patch.fuzz + g_section_fuzz_boost + g_rand_fuzz_off;
     int32_t p_op2 = g_patch.op2_lvl;
     int32_t p_wash = g_patch.wash + g_section_wash_boost;
-    int32_t p_rev = g_patch.rev_bloom;
+    int32_t p_rev = g_patch.rev_bloom + g_rand_rev_off;
     int32_t p_oct = g_patch.octavia;
     int32_t p_cab = g_patch.cab_lp + g_section_cab_boost + g_rand_cab_off;
-    int32_t p_cho = g_patch.chorus;
-    int32_t p_dly = g_patch.delay;
-    int32_t p_hall = g_patch.hall;
-    int32_t p_shim = g_patch.shimmer;
+    int32_t p_cho = g_patch.chorus + g_rand_cho_off;
+    int32_t p_dly = g_patch.delay + g_rand_dly_off;
+    int32_t p_hall = g_patch.hall + g_rand_hall_off;
+    int32_t p_shim = g_patch.shimmer + g_rand_shim_off;
     int32_t p_detune = g_patch.detune;
     uint32_t op2_rq4 = FM_RATIO_Q4[g_patch.op2_ratio & 7u];
     int32_t p_op3 = g_patch.op3_lvl;
     int32_t p_op4fb = g_patch.op4_fb;
     int32_t p_lfo_r = g_patch.lfo_rate;
     int32_t p_lfo_d = g_patch.lfo_depth;
-    int32_t p_wow = g_patch.wobble;
+    int32_t p_wow = g_patch.wobble + g_rand_wow_off;
     int32_t p_wall_lv = (g_patch.wall_lvl * g_section_wall_scale) / 100;
     int32_t p_bass_lv = g_patch.bass_lvl;
     int32_t p_lead_lv = g_patch.lead;
@@ -733,12 +741,15 @@ static void app_audio(int32_t *out, uint32_t n)
         if (g_fb_env < 0) g_fb_env = 0;
     }
 
-    if (p_fuzz < 0) p_fuzz = 0;
-    if (p_fuzz > 100) p_fuzz = 100;
-    if (p_wash < 0) p_wash = 0;
-    if (p_wash > 100) p_wash = 100;
-    if (p_cab < 8) p_cab = 8;
-    if (p_cab > 100) p_cab = 100;
+    if (p_fuzz < 0) p_fuzz = 0; else if (p_fuzz > 100) p_fuzz = 100;
+    if (p_wash < 0) p_wash = 0; else if (p_wash > 100) p_wash = 100;
+    if (p_cab < 8)  p_cab = 8;  else if (p_cab > 100)  p_cab = 100;
+    if (p_rev < 0)  p_rev = 0;  else if (p_rev > 100)  p_rev = 100;
+    if (p_cho < 0)  p_cho = 0;  else if (p_cho > 100)  p_cho = 100;
+    if (p_dly < 0)  p_dly = 0;  else if (p_dly > 100)  p_dly = 100;
+    if (p_hall < 0) p_hall = 0; else if (p_hall > 100) p_hall = 100;
+    if (p_shim < 0) p_shim = 0; else if (p_shim > 100) p_shim = 100;
+    if (p_wow < 0)  p_wow = 0;  else if (p_wow > 100)  p_wow = 100;
 
     song_audio_tick(n);
 
@@ -797,10 +808,16 @@ static void app_audio(int32_t *out, uint32_t n)
     int32_t fuzz_blend_base = fx_order ? (p_fuzz < 38 ? p_fuzz * 107 : 4096)
                                        : (p_fuzz < 30 ? p_fuzz * 136 : 4096);
     int32_t amp_clean_q2 = fx_order ? 6 : 5;
-    int32_t amp_bp_q5 = fx_order ? 10 : 13; /* 13/32 = woody Marshall/AC30 4x12 upper-mid bark! */
-    /* presence: brighter when the cab is open, tamer for heavy fuzz so it never fizzes */
+    int32_t amp_bp_q5 = fx_order ? 10 : 13; /* 13/32 = woody 4x12 upper-mid bark */
+    /* presence: brighter when the cab is open, tamer for heavy fuzz, subtly voiced per guitar model */
     int32_t amp_pres_q12 = 2500 + p_cab * 16 - p_fuzz * 8;
+    if (gtr_model == GTR_JAGUAR)        { amp_pres_q12 += 450; }
+    else if (gtr_model == GTR_RICK12)   { amp_pres_q12 += 650; amp_bp_q5 -= 2; }
+    else if (gtr_model == GTR_TELE)     { amp_bp_q5 += 4; }
+    else if (gtr_model == GTR_ACOUSTIC) { amp_bp_q5 -= 3; amp_pres_q12 -= 200; }
+    else if (gtr_model == GTR_BARITONE) { amp_pres_q12 -= 550; }
     if (amp_pres_q12 < 600) amp_pres_q12 = 600;
+    else if (amp_pres_q12 > 3800) amp_pres_q12 = 3800;
     uint32_t byp = g_fx_bypass;
 
     /* Consume fresh heavy shoegaze drum & bass triggers smoothly */
@@ -941,18 +958,20 @@ static void app_audio(int32_t *out, uint32_t n)
         int32_t ks_arm_sway = (p_glide >= 25) ? ((gaze_sine(g_ks_arm_ph) * p_glide) >> 13) : 0;
         int32_t ks_arm_mod = g_ks_arm_cur + ks_arm_sway;
 
-        int32_t str_base_f = (gtr_model == GTR_JAGUAR || gtr_model == GTR_TELE) ? 1180
-                           : (gtr_model == GTR_RICK12) ? 1320
-                           : (gtr_model == GTR_BARITONE) ? 740 : 940;
+        int32_t str_base_f = (gtr_model == GTR_RICK12)   ? 1520
+                           : (gtr_model == GTR_JAGUAR)   ? 1380
+                           : (gtr_model == GTR_TELE)     ? 1280
+                           : (gtr_model == GTR_ACOUSTIC) ? 840
+                           : (gtr_model == GTR_BARITONE) ? 640 : 940;
         /* Magnetic pickup position beta along string (Q8) & warm strum plectrum filter per Guitar Model */
         static const uint8_t KS_BETA[6] = { 56u, 36u, 49u, 46u, 28u, 69u };
         uint32_t ks_beta_q8 = KS_BETA[gtr_model];
-        int32_t ks_exc_cut = (gtr_model == GTR_JAGUAR || gtr_model == GTR_TELE) ? 2050
-                           : (gtr_model == GTR_RICK12) ? 1900
-                           : (gtr_model == GTR_BARITONE) ? 1350 : 1650;
-        /* Quieter songs let individual strings breathe; louder songs fuse into unified detuned chords! */
-        uint8_t quiet_st = (g_patch.style == STYLE_AMBIENT || g_patch.style == STYLE_SOUVLAKI || g_patch.style == STYLE_SOMETIMES) ? 1u : 0u;
-        int32_t ks_mix_q5 = quiet_st ? 14 : 7;
+        int32_t ks_exc_cut = (gtr_model == GTR_JAGUAR || gtr_model == GTR_TELE) ? 1450
+                           : (gtr_model == GTR_RICK12) ? 1380
+                           : (gtr_model == GTR_BARITONE) ? 980 : 1120;
+        /* Quieter clean songs let individual strings breathe; fuzzy/washy patches fuse into velvety chord blooms! */
+        uint8_t quiet_st = ((g_patch.style == STYLE_AMBIENT || g_patch.style == STYLE_SOUVLAKI || g_patch.style == STYLE_SOMETIMES) && p_fuzz < 60) ? 1u : 0u;
+        int32_t ks_mix_q5 = quiet_st ? 10 : (p_fuzz >= 75 ? 5 : 7);
         uint32_t n_active = 0u;
 
         for (v = 0; v < GAZE_NV; v++) {
@@ -1197,13 +1216,17 @@ static void app_audio(int32_t *out, uint32_t n)
             vf3 = 1460; v_f3_mix = 11; v_breath = 11;
         }
 
-        /* Warm Clean Portamento Sub-Bass (with half-depth tape warble, glides smoothly!) */
+        /* Warm Portamento Shoegaze Bass with subtle per-song tonal character (4 vintage flavors) */
+        uint8_t b_char = (uint8_t)((g_patch.style + (g_patch.seed & 3u)) & 3u);
         if (g_bass.inc) {
             if (!g_bass.cur_inc) g_bass.cur_inc = g_bass.inc;
-            else g_bass.cur_inc += (uint32_t)((int32_t)(g_bass.inc - g_bass.cur_inc) >> 3);
+            else {
+                uint32_t b_glide_sh = (b_char == 0u) ? 4u : (b_char == 2u) ? 2u : 3u;
+                g_bass.cur_inc += (uint32_t)((int32_t)(g_bass.inc - g_bass.cur_inc) >> b_glide_sh);
+            }
         }
         uint32_t bass_inc = (uint32_t)(((uint64_t)g_bass.cur_inc * (uint32_t)(65536 + (wow_mod >> 1))) >> 16);
-        uint32_t bass_tri_inc = bass_inc + (bass_inc >> 9); /* +4 cents triangle warmth! */
+        uint32_t bass_tri_inc = bass_inc + (bass_inc >> ((b_char == 2u) ? 8u : 9u)); /* +4c or +7c woody warmth */
         if (g_bass.env_target > 0) {
             g_bass.env += (g_bass.env_target - g_bass.env) >> 2;
             if (g_bass.env >= g_bass.env_target - 128) g_bass.env_target = 0;
@@ -1412,8 +1435,8 @@ static void app_audio(int32_t *out, uint32_t n)
                                               v_ks_fb[v], ks_exc_cut, vc->cur_vel);
                 int32_t twin = gaze_polyblep_saw(vc->ph_twin, v_twin[v], v_inv_tw[v]);
                 int32_t tri  = gaze_polyblep_saw(vc->ph_tri,  v_tri[v],  v_inv_tr[v]);
-                int32_t raw_l = (v_out * 18 + twin * 10 + tri * 4) >> 5;
-                int32_t raw_r = (v_out * 18 + twin * 4 + tri * 10) >> 5;
+                int32_t raw_l = (v_out * 22 + twin * 7 + tri * 3) >> 5;
+                int32_t raw_r = (v_out * 22 + twin * 3 + tri * 7) >> 5;
                 int32_t sf = v_str_f[v];
                 vc->str_lp_l += ((raw_l - vc->str_lp_l) * sf) >> 12;
                 vc->str_lp_r += ((raw_r - vc->str_lp_r) * sf) >> 12;
@@ -1421,11 +1444,11 @@ static void app_audio(int32_t *out, uint32_t n)
                 int32_t vo_l = (ks_s * ks_mix_q5 + vc->str_lp_l * sus_m) >> 5;
                 int32_t vo_r = (ks_s * ks_mix_q5 + vc->str_lp_r * sus_m) >> 5;
                 if (v_pick[v] > 180) {
-                    /* Tactile celluloid plectrum-on-wound-string bandpass scrape (~1.4-3.2 kHz) */
+                    /* Soft warm felt/celluloid pick touch (subdued on fuzzy/washy patches so strings never scrape!) */
                     int32_t pn = dsp_noise();
-                    vc->pick_lp  += ((pn - vc->pick_lp) * 1950) >> 12;
-                    vc->pick_lp2 += ((vc->pick_lp - vc->pick_lp2) * 720) >> 12;
-                    int32_t pk = ((vc->pick_lp - vc->pick_lp2) * v_pick[v]) >> 16;
+                    vc->pick_lp  += ((pn - vc->pick_lp) * 1350) >> 12;
+                    vc->pick_lp2 += ((vc->pick_lp - vc->pick_lp2) * 580) >> 12;
+                    int32_t pk = ((vc->pick_lp - vc->pick_lp2) * v_pick[v]) >> ((p_fuzz >= 65 || p_wash >= 80) ? 19 : 18);
                     vo_l += pk;
                     vo_r += pk;
                 }
@@ -1514,19 +1537,22 @@ static void app_audio(int32_t *out, uint32_t n)
             int32_t lead_l = lead_s + ((lead_s * lpan) >> 15);
             int32_t lead_r = lead_s - ((lead_s * lpan) >> 15);
 
-            /* 3) Warm Clean Portamento Sub-Bass (sine + +4c triangle -> soft_sat -> 330 Hz LP)
-             *    v2: a touch of 2nd-harmonic grit so the bass reads on small speakers */
+            /* 3) Warm Portamento Shoegaze Bass (subtle per-song character: dub sub / P-bass / woody / warm tube) */
             int32_t bass_s = 0;
             if (g_bass.env > 8 && p_bass_lv > 0) {
+                static const int32_t B_SIN[4] = { 25, 20, 15, 18 };
+                static const int32_t B_TRI[4] = {  7, 12, 17, 14 };
+                static const int32_t B_DRV[4] = { 10, 11, 11, 13 }; /* Q3 drive: 1.25x .. 1.625x */
+                static const int32_t B_LP[4]  = { 175, 220, 285, 255 }; /* ~250 .. 410 Hz LP */
                 g_bass.ph += bass_inc;
                 g_bass.ph_tri += bass_tri_inc;
                 int32_t tri_raw = (int32_t)g_bass.ph_tri >> 16;
                 tri_raw = (tri_raw < 0 ? -tri_raw : tri_raw) * 2 - 32768;
                 int32_t s1 = gaze_sine(g_bass.ph);
-                int32_t b_raw = (s1 * 20 + tri_raw * 12) >> 5;
-                int32_t b_sat = soft_sat((b_raw * 3) >> 1);
-                g_bass.lp_z += ((b_sat - g_bass.lp_z) * 230) >> 12;
-                bass_s = (((g_bass.lp_z * g_bass.env) >> 15) * p_bass_lv) / 230;
+                int32_t b_raw = (s1 * B_SIN[b_char] + tri_raw * B_TRI[b_char]) >> 5;
+                int32_t b_sat = soft_sat((b_raw * B_DRV[b_char]) >> 3);
+                g_bass.lp_z += ((b_sat - g_bass.lp_z) * B_LP[b_char]) >> 12;
+                bass_s = (((g_bass.lp_z * g_bass.env) >> 15) * p_bass_lv) / 285;
             }
 
             /* 4) Heavy Shoegaze Drums (Sub-Layered Kick, Dual-Body Snare, Fill Toms, Hat/Crash + Glue) */

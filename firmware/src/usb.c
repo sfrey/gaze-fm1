@@ -152,7 +152,11 @@ static uint8_t sx_frame[640];
 static uint32_t sx_pos;
 static volatile uint32_t sx_frame_len;
 static volatile uint8_t sx_ready, sx_collect, sx_busy;
+#ifdef FELUCCA_LOADER
 #define SXQ 64u
+#else
+#define SXQ 512u
+#endif
 static uint32_t sx_out_q[SXQ];
 static volatile uint32_t so_w, so_r;
 #endif
@@ -273,7 +277,8 @@ static const uint8_t STR1[] = {42, 3, 'H', 0, 0xFC, 0, 'g', 0, 'e', 0, 'l', 0, '
 static const uint8_t STR2[] = {30, 3, 'F', 0, 'e', 0, 'l', 0, 'u', 0, 'c', 0, 'c', 0, 'a', 0, ' ', 0, 'U', 0, 'p', 0,
                                'd', 0, 'a', 0, 't', 0, 'e', 0};
 #else
-static const uint8_t STR2[] = {16, 3, 'F', 0, 'e', 0, 'l', 0, 'u', 0, 'c', 0, 'c', 0, 'a', 0};
+static const uint8_t STR2[] = {24, 3, 'G', 0, 'A', 0, 'Z', 0, 'E', 0, '-', 0, '1', 0, ' ', 0,
+                               'F', 0, 'M', 0, '-', 0, '1', 0};
 #endif
 
 static int get_desc(uint32_t wvalue, const uint8_t **d, uint16_t *l)
@@ -855,6 +860,27 @@ static int ota_wire_send(const uint8_t *p, uint32_t n)   /* F0..F7 -> USB-MIDI S
     sx_busy = 0;
     return 0;
 }
+#ifndef FELUCCA_LOADER
+static int usb_sysex_try_send(const uint8_t *p, uint32_t n)
+{
+    uint32_t pkts, i = 0u;
+    if (!usb.config || sx_busy || !n) return 0;
+    pkts = (n + 2u) / 3u;
+    if (SXQ - (so_w - so_r) < pkts + 2u) return 0;
+    while (i < n) {
+        uint32_t k = n - i >= 3u ? 3u : n - i;
+        uint32_t cin = (k == 3u && i + 3u < n) ? 4u : (k == 3u ? 7u : 4u + k);
+        uint32_t pkt = cin | ((uint32_t)p[i] << 8)
+                     | (k > 1u ? ((uint32_t)p[i + 1u] << 16) : 0u)
+                     | (k > 2u ? ((uint32_t)p[i + 2u] << 24) : 0u);
+        sx_out_q[so_w % SXQ] = pkt;
+        RING_PUBLISH();
+        so_w++;
+        i += k;
+    }
+    return 1;
+}
+#endif
 static int ota_frame_get(const uint8_t **p, uint32_t *n)
 {
     if (!sx_ready)

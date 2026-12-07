@@ -165,12 +165,12 @@ def page_shell(title: str, active: str, body: str) -> str:
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>{html.escape(title)} — GAZE-1 v0.8 beta</title>
+<title>{html.escape(title)} — GAZE-1 v0.9 beta</title>
 <style>{DOC_CSS}</style>
 </head>
 <body>
 <header><div class="bar">
-  <a class="brand" href="index.html">GAZE-1 v0.8 beta · FM-1_960</a>
+  <a class="brand" href="index.html">GAZE-1 v0.9 beta · FM-1_960</a>
   <nav>
     <a href="index.html"{cls("home")}>Studio &amp; Emulator</a>
     <a href="download.html"{cls("download")}>Download .fwsc</a>
@@ -209,14 +209,6 @@ def main():
         '<a class="btn-doc" id="btn-open-cheatsheet" href="cheatsheet.html">Cheat Sheet</a>'
     )
     idx = idx.replace(
-        '<button type="button" class="doc-cta primary" id="btn-hero-manual">Full User Manual (v0.8 beta)</button>',
-        '<a class="doc-cta primary" id="btn-hero-manual" href="manual.html">Full User Manual (v0.8 beta)</a>'
-    )
-    idx = idx.replace(
-        '<button type="button" class="doc-cta" id="btn-hero-cheatsheet">Full 1-Page Cheat Sheet</button>',
-        '<a class="doc-cta" id="btn-hero-cheatsheet" href="cheatsheet.html">Full 1-Page Cheat Sheet</a>'
-    )
-    idx = idx.replace(
         '<button type="button" class="btn-doc" id="btn-open-manual-foot">Full User Manual</button>',
         '<a class="btn-doc" id="btn-open-manual-foot" href="manual.html">Full User Manual</a>'
     )
@@ -238,15 +230,15 @@ def main():
     fw_bytes = (WEB / "gaze-fm1.fwsc").read_bytes()
     sha = hashlib.sha256(fw_bytes).hexdigest()
     dl_body = f"""
-    <h1>Download GAZE-1 v0.8 beta Firmware</h1>
+    <h1>Download GAZE-1 v0.9 beta Firmware</h1>
     <div class="card">
-      <p>Flashable M-VAVE FM-1 firmware package (<code>FM-1_960</code>) with 8-slot Sequence Song Composer, Note Ties, <code>½×</code> Rate, Tap Tempo, and 5-page FX bypass.</p>
+      <p>Flashable M-VAVE FM-1 firmware package (<code>FM-1_960</code>) with full FM-1 Live support (Screen Reader, Big Screen Mirror, Key Lights &amp; Remote Panel, PANEL OUT), longer organic shoegaze phrasing, 6 distinct guitar models, 4 vintage bass flavors, 8-slot Sequence Song Composer, and streamlined 4-page FX + <code>BAND</code> &amp; <code>PADS</code> controls.</p>
       <div class="meta">
-        <span class="k">File</span><span>gaze-fm1-0.8-beta.fwsc</span>
+        <span class="k">File</span><span>gaze-fm1-0.9-beta.fwsc</span>
         <span class="k">Size</span><span>{len(fw_bytes):,} bytes ({len(fw_bytes)/1024:.1f} KB)</span>
         <span class="k">SHA-256</span><span style="word-break:break-all;">{sha}</span>
       </div>
-      <a class="dl-btn" href="gaze-fm1.fwsc" download="gaze-fm1-0.8-beta.fwsc">Download gaze-fm1-0.8-beta.fwsc</a>
+      <a class="dl-btn" href="gaze-fm1.fwsc" download="gaze-fm1-0.9-beta.fwsc">Download gaze-fm1-0.9-beta.fwsc</a>
     </div>
     <h2>Flashing Instructions</h2>
     <ol>
@@ -256,6 +248,12 @@ def main():
     </ol>
     """
     (SITE / "download.html").write_text(page_shell("Firmware Download", "download", dl_body), encoding="utf-8")
+    words_src = WEB / "words"
+    if words_src.is_dir():
+        words_dst = SITE / "words"
+        words_dst.mkdir(parents=True, exist_ok=True)
+        for wf in words_src.glob("*.json"):
+            shutil.copy2(wf, words_dst / wf.name)
     print(f"Built GitHub Pages site in {SITE} ({len(list(SITE.iterdir()))} files)")
 
 if __name__ == "__main__":

@@ -1,16 +1,15 @@
-# GAZE-1 v0.8 beta — 1-Page Cheat Sheet
+# GAZE-1 v0.9 beta — 1-Page Cheat Sheet
 
 ## FM-1 Hardware Pages & 4 Knobs
 
 | Button | Page | Knob 1 | Knob 2 | Knob 3 | Knob 4 |
 |---|---|---|---|---|---|
 | **HOME** (1×) | `HOME` | `GLIDE` (whammy) | `FUZZ` (drive) | `OP2` (Mod/Car) | `WASH` (macro) |
-| **HOME** (2×) | `PERF` | `SECT` (jump) | `CHRD` (my chords) | `BEAT` (template) | `WHAM` (bend) |
+| **HOME** (2×) | `BAND` | `GTR` (6 models) | `LVOC` (8 vocals) | `KIT` (8 kits) | `SCEN` (scene) |
 | **FX** (1×) | `FX-A` | `REV-B` (reverse) | `FUZZ` (drive) | `OCTAV` (octave) | `CABLP` (cab LP) |
 | **FX** (2×) | `FX-B` | `CHOR` (chorus) | `DELAY` (echo) | `HALL` (reverb) | `SHIMR` (shimmer) |
 | **FX** (3×) | `GTR+` | `GTR` (6 models) | `REVM` (3 rev modes) | `TRMD` (trem dep) | `TRMR` (trem rate) |
 | **FX** (4×) | `BYP` | `PEDAL` (1–7) | `STATE` (ON/BYP) | `ALL` (enable all) | `ORDER` (RV>FZ) |
-| **FX** (5×) | `PADS` | `PAD` (6 chords) | `STRM` (strum) | `STOP` (release) | `KEY` (root) |
 | **ENV** | `ENV` | `ATK` | `DEC` | `SUS` | `REL` |
 | **LFO** | `LFO` | `RATE` | `DEPTH` | `OP2` (Mod/Car) | `WOBBL` (tape) |
 | **EDIT** | `EDIT` | `DETUN` | `OP2RT` (ratio) | `OP3LV` | `OP4FB` |
@@ -20,6 +19,7 @@
 | **SEQ** (4×) | `SMAP` | `INTR` (`S1–S8`/AUTO) | `VRSE` (`S1–S8`/AUTO) | `WALL` (`S1–S8`/AUTO) | `HAZE` (`S1–S8`/AUTO) |
 | **ARP** (1×) | `ARP` | `STRUM` | `CHORD` | `ARP` (mode) | `SWING` |
 | **ARP** (2×) | `MYCH` | `BAR1` | `BAR2` | `BAR3` | `BAR4` |
+| **ARP** (3×) | `PADS` | `PAD` (6 chords) | `STRM` (strum) | `STOP` (release) | `KEY` (root) |
 | **GLO** (1×) | `GLO` | `WALL` (level) | `BASS` (level) | `MIDI` (channel) | `ORDER` (FX) |
 | **GLO** (2×) | `STUD` | `WIDE` (stereo) | `SOLO` (live lead) | `FDBK` (self-osc) | `SCEN` (scene) |
 

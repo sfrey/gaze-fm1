@@ -240,7 +240,7 @@ static const gaze_patch_t GAZE_PRESETS[GAZE_NPRESETS] = {
     /* 3: ELSEWHERE — Soft Hum vocal (Mid) + 90s Live Room acoustic kit (paired w/ P6 MIST TRAIL) */
     {"ELSEWHERE",  STYLE_NOWHERE,   1, 32, 68, 72, 66,  42, 18, 72,  58, 44, 62, 18,   6, 46, 78, 52,  42, 24, 22,  52, 3, 48, 52,  122, 84, 82, 62,  9, 41,  32, 0, 0,  6,  86, 82, 1,  GTR_RICK12,     REV_SPX90,   54, 14, 52, TREM_TRI,  LEAD_REED,  1, DKIT_ROOM},
     /* 4: SOMEWHEN — Dusk Vox baritone (Low -1) + Submerged distant heartbeat */
-    {"SOMEWHEN",   STYLE_SOMETIMES, 4, 68, 84, 42, 84,  82, 24, 34,  56, 52, 78, 22,  24, 66, 92, 78,  22, 48, 68,  78, 1, 36, 64,   80, 58, 56, 70,  4, 53,  62, 0, 0, 10,  90, 84, 0,  GTR_ACOUSTIC,   REV_BLOOM,   84, 22, 24, TREM_SINE, LEAD_CELLO, 0, DKIT_SUBM},
+    {"SOMEWHEN",   STYLE_SOMETIMES, 4, 68, 84, 42, 84,  82, 24, 34,  56, 52, 78, 22,  32, 66, 92, 78,  22, 48, 68,  78, 1, 36, 64,   80, 58, 56, 70,  4, 53,  62, 0, 0, 10,  90, 84, 0,  GTR_ACOUSTIC,   REV_BLOOM,   84, 22, 24, TREM_SINE, LEAD_CELLO, 0, DKIT_SUBM},
     /* 5: BLACKGAZE — Soaring Choir Ahh (High +1) + Booming Thunder Wall drums (paired w/ P8 SUNLIT ABYSS) */
     {"BLACKGAZE",  STYLE_BLACKGAZE, 0, 38, 88, 68, 86,  64, 44, 58,  52, 56, 88, 64,   8, 50, 90, 74,  52, 28, 26,  64, 3, 66, 74,  132, 90, 80, 76,  5, 67,  24, 0, 4,  0,  88, 78, 0,  GTR_JAGUAR,     REV_SPX90,   68, 26, 76, TREM_TRI,  LEAD_EBOW,  2, DKIT_THUNDER},
     /* 6: DRIFTCLOUD — Dusk Vox cloud (Low -1) + Tambourine/Shaker haze */
@@ -262,7 +262,7 @@ static const gaze_patch_t GAZE_PRESETS[GAZE_NPRESETS] = {
     /* 13: HALO VEGA — Ethereal Angel Vox (+1) + Tambourine/Shaker haze */
     {"HALO VEGA",  STYLE_SOUVLAKI,  7, 46, 24, 84, 92,  48,  8, 78,  94, 78, 94, 80,  22, 62, 88, 84,  34, 42, 38,  76, 4, 76, 18,  108, 74, 66, 72, 11, 71,  54, 0, 0, 12,  82, 74, 1,  GTR_RICK12,     REV_BLOOM,   82, 42, 36, TREM_PAN,  LEAD_BELL,  2, DKIT_TAMB},
     /* 14: SWIRL HAZE — Lush Sigh Echo (Mid) + Spacious Half-Time Slam Room boom (paired w/ P12 SOFT TREMOR) */
-    {"SWIRL HAZE", STYLE_SOMETIMES, 0, 48, 86, 56, 86,  82, 28, 42,  64, 58, 82, 26,  18, 62, 90, 76,  24, 24, 36,  84, 1, 44, 72,   98, 72, 72, 58,  2, 83,  28, 0, 0,  8,  90, 84, 0,  GTR_JAZZMASTER, REV_BLOOM,   84, 26, 30, TREM_SINE, LEAD_GLIDE, 1, DKIT_SLAM},
+    {"SWIRL HAZE", STYLE_SOMETIMES, 0, 48, 86, 56, 86,  82, 28, 42,  64, 58, 82, 26,  30, 62, 90, 76,  24, 24, 36,  84, 1, 44, 72,   98, 72, 72, 58,  2, 83,  28, 0, 0,  8,  90, 84, 0,  GTR_JAZZMASTER, REV_BLOOM,   84, 26, 30, TREM_SINE, LEAD_GLIDE, 1, DKIT_SLAM},
     /* 15: ALL U NEED — Velvet Oh vocal (Mid) + Booming Thunder Wall drums (paired w/ P10 SUGAR BLUR) */
     {"ALL U NEED", STYLE_LOVELESS,  3, 78, 84, 66, 82,  76, 46, 54,  66, 46, 72, 30,  10, 54, 86, 64,  44, 56, 40,  68, 3, 56, 62,  126, 86, 84, 70,  9, 97,  36, 0, 0, 10,  88, 82, 0,  GTR_JAGUAR,     REV_SPX90,   68, 48, 64, TREM_CHOP, LEAD_FUZZG, 1, DKIT_THUNDER},
 };

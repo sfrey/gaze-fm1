@@ -98,6 +98,8 @@ static volatile uint32_t fm1_ms;                /* milliseconds since power-on (
 
 #define RING_PUBLISH() __asm__ volatile("" ::: "memory")
 #include "libc.c"
+#define FM1_LIVE_SUPPORT 1
+#include "fm1_live.h"
 #include "lcd.c"
 #ifndef CV_MAX
 #define CV_MAX (240u * 64u)                     /* the biggest text box drawn at once (canvas in RAM: 2 B a pixel) */
@@ -393,9 +395,11 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (hal/fm1_isr.S) 
 extern void isr_alnk0(void);
 
 /* ---- the main loop's duties: watchdog, USB, the installer's update request, the MASTER knob */
+static uint8_t g_master_7bit = 64u;
 static void platform_poll(void)
 {
     static int32_t knob_avg = 512 * 16;
+    static int32_t phys_anchor = -1;
     int32_t a;
     fm1_wdt_feed();
     usb_retry(fm1_ms);
@@ -420,6 +424,18 @@ static void platform_poll(void)
         uint32_t k10;
         knob_avg += (a * 16 - knob_avg) / 8;
         k10 = (uint32_t)(knob_avg / 16);
+        if (g_live.rem_master_on) {
+            if (phys_anchor < 0) phys_anchor = (int32_t)k10;
+            else if ((int32_t)k10 - phys_anchor > 10 || phys_anchor - (int32_t)k10 > 10) {
+                g_live.rem_master_on = 0u;
+                phys_anchor = -1;
+            }
+        } else {
+            phys_anchor = -1;
+        }
+        if (g_live.rem_master_on) k10 = g_live.rem_master_val;
+        g_master_7bit = (uint8_t)(k10 >> 3);
+        if (g_master_7bit > 127u) g_master_7bit = 127u;
         master_q12 = (int32_t)((k10 * k10) >> 8);
     }
 }

@@ -225,38 +225,27 @@ static void gaze_turn_knob(uint32_t k, int32_t d)
             if (k == 3u) g_patch.wash    = clamp_u8(g_patch.wash + step, 0, 100);
             break;
         case PAGE_HOME_2:
+            /* HOME 2x (BAND): Quick Band & Character page (Guitar / Vocal / Drum Kit / Scene) */
             if (k == 0u) {
-                /* Jump Song Section (24-Bar Timeline) */
-                static const uint8_t SEC_BAR[4] = { 0u, 4u, 12u, 20u };
-                static const char *const SEC_T[4] = { "JUMP: INTRO", "JUMP: VERSE", "JUMP: WALL!", "JUMP: HAZE" };
-                int32_t ns = ((int32_t)g_song.section + d) & 3;
-                g_song.scene = 0u;
-                g_song.bar = SEC_BAR[ns];
-                g_song.step = 15u;
-                g_song.section = (uint8_t)ns;
-                g_song.cur_prog_id = (ns == SEC_WALL) ? g_song.prog_wall : (ns == SEC_HAZE) ? g_song.prog_bridge : g_song.prog_verse;
-                g_song.samp_acc = 999999u;
-                ui_toast(SEC_T[ns], fm1_ms);
+                int32_t ng = ((int32_t)g_patch.guitar_model + d) % (int32_t)GTR_NMODELS;
+                if (ng < 0) ng += (int32_t)GTR_NMODELS;
+                g_patch.guitar_model = (uint8_t)ng;
+                ui_toast(GTR_NAMES[g_patch.guitar_model], fm1_ms);
             } else if (k == 1u) {
-                /* Toggle My Custom 4-Bar Chords */
-                g_custom_prog_on = (d > 0) ? 1u : 0u;
-                if (g_custom_prog_on) g_song.preset_song = 255u;
-                ui_toast(g_custom_prog_on ? "MY CHORDS: ON" : "MY CHORDS: OFF", fm1_ms);
+                int32_t nv = ((int32_t)g_patch.lead_voice + d) % (int32_t)LEAD_NVOICES;
+                if (nv < 0) nv += (int32_t)LEAD_NVOICES;
+                g_patch.lead_voice = (uint8_t)nv;
+                ui_toast(LEAD_NAMES[g_patch.lead_voice], fm1_ms);
             } else if (k == 2u) {
-                /* Cycle 16-Step Beat Templates */
-                static const char *const BT[3] = { "BEAT: GAZE", "BEAT: MIN HAZE", "BEAT: CLEAR" };
-                int32_t nb = ((int32_t)g_ui.hw_beat_tpl + d) % 3;
-                if (nb < 0) nb += 3;
-                g_ui.hw_beat_tpl = (uint8_t)nb;
-                gaze_hw_apply_beat(g_ui.hw_beat_tpl);
-                ui_toast(BT[g_ui.hw_beat_tpl], fm1_ms);
+                int32_t nk = ((int32_t)g_patch.drum_kit + d) % (int32_t)DKIT_NMODES;
+                if (nk < 0) nk += (int32_t)DKIT_NMODES;
+                g_patch.drum_kit = (uint8_t)nk;
+                ui_toast(DKIT_NAMES[g_patch.drum_kit], fm1_ms);
             } else if (k == 3u) {
-                /* Live Jazzmaster Whammy Bar (-3.0..+1.5 st) */
-                int32_t nw = g_whammy_target + d * 125;
-                if (nw < -1000) nw = -1000;
-                if (nw > 500)   nw = 500;
-                g_whammy_target = nw;
-                ui_toast(nw < -50 ? "WHAMMY DIVE" : (nw > 50 ? "WHAMMY PULL" : "WHAMMY 0.0"), fm1_ms);
+                static const char *const SC_T[4] = { "SCENE: AUTO", "SCENE: VERSE", "SCENE: WALL!", "SCENE: BRIDGE" };
+                int32_t ns = ((int32_t)g_song.scene + d) & 3;
+                gaze_apply_scene((uint8_t)ns);
+                ui_toast(SC_T[ns], fm1_ms);
             }
             break;
         case PAGE_FX_A:
@@ -649,11 +638,18 @@ static void gaze_app_step(void)
 
     /* 1) Read 27 silicone keys (or SEL + lower keys = SLOOP Live Punch-In FX!) */
     keys = fm1_in.notes;
+#ifdef FM1_LIVE_SUPPORT
+    keys |= g_live.rem_keys;
+#endif
     down = (keys & ~g_prev_keys) | fm1_input_note_edges();
     up   = (g_prev_keys & ~keys) | (down & ~keys);
     g_prev_keys = keys;
 
+#ifdef FM1_LIVE_SUPPORT
+    g_ui.sel_held = ((fm1_in.buttons | g_live.rem_btns) >> BTN_SEL) & 1u;
+#else
     g_ui.sel_held = (fm1_in.buttons >> BTN_SEL) & 1u;
+#endif
     if (g_ui.sel_held) {
         /* Hold SEL + lower 6 keys (F3..A#3) for momentary Punch-In FX,
          * SEL + B3 (key 6) to toggle latched Cloud Freeze,
@@ -723,6 +719,13 @@ static void gaze_app_step(void)
         static uint8_t  s_oct_up_held = 0u;
         static uint8_t  s_oct_up_fired = 0u;
         b = fm1_input_edges(&rel);
+#ifdef FM1_LIVE_SUPPORT
+        {
+            uint16_t rem_rel = 0u;
+            b |= fm1_live_take_btn_edges(&rem_rel);
+            rel |= rem_rel;
+        }
+#endif
         if (b & (1u << BTN_OCT_DOWN)) {
             if (g_rec_armed && !g_rec_chord_mode && !g_song.playing) {
                 gaze_seq_backspace();
@@ -767,7 +770,6 @@ static void gaze_app_step(void)
             g_ui.page = (g_ui.page == PAGE_FX_A)    ? PAGE_FX_B
                       : (g_ui.page == PAGE_FX_B)    ? PAGE_FX_C
                       : (g_ui.page == PAGE_FX_C)    ? PAGE_FX_BYP1
-                      : (g_ui.page == PAGE_FX_BYP1) ? PAGE_FX_PADS
                       : PAGE_FX_A;
             g_ui.dirty_mask |= 7u;
         }
@@ -788,7 +790,9 @@ static void gaze_app_step(void)
             ui_toast("STEP: TIE", now);
             g_ui.dirty_mask |= 10u;
         } else {
-            g_ui.page = (g_ui.page == PAGE_ARP) ? PAGE_ARP_2 : PAGE_ARP;
+            g_ui.page = (g_ui.page == PAGE_ARP)   ? PAGE_ARP_2
+                      : (g_ui.page == PAGE_ARP_2) ? PAGE_FX_PADS
+                      : PAGE_ARP;
             g_ui.dirty_mask |= 7u;
         }
     }
@@ -896,145 +900,270 @@ static void gaze_app_step(void)
         ui_toast("SAVED TO FLASH", now);
     }
 
-    /* 3) Read 7 rotary encoders */
-    if ((e = fm1_enc_take(ENC_PRESETS)) != 0) {
-        int32_t np = ((int32_t)g_ui.preset_idx + e) % (int32_t)GAZE_NPRESETS;
-        if (np < 0) np += (int32_t)GAZE_NPRESETS;
-        gaze_load_preset((uint32_t)np);
-    }
-    if ((e = fm1_enc_take(ENC_ALGORITHM)) != 0) {
-        if (g_ui.page == PAGE_SEQ) {
-            /* On SEQ page, ALGO encoder changes Song Key (C..B) */
-            int32_t nk = ((int32_t)g_patch.root_key + e) % 12;
-            if (nk < 0) nk += 12;
-            g_patch.root_key = (uint8_t)nk;
-            song_compose(g_patch.style, g_patch.seed, g_patch.root_key);
-            g_ui.dirty_mask |= 15u;
-        } else if (g_ui.page == PAGE_FX_C) {
-            /* On GTR+ page, ALGO encoder adjusts Reverse Reverb Time (109..345 ms) */
-            g_patch.rev_time = clamp_u8((int32_t)g_patch.rev_time + e * 3, 0, 100);
-            g_ui.dirty_mask |= 6u;
-        } else {
-            /* On Synth pages, ALGO encoder selects FM Algorithm 1..8! */
-            int32_t na = ((int32_t)g_patch.algo + e) & 7;
-            g_patch.algo = (uint8_t)na;
-            g_ui.dirty_mask |= 6u;
-        }
-    }
-    if ((e = fm1_enc_take(ENC_SELECT)) != 0) {
-        if (g_ui.page == PAGE_SEQ) {
-            /* On SEQ page, SELECT cycles Tessera-inspired Generator (GAZE/EUCLID/MARKOV/TURING/DRIFT/ANSWER) */
-            int32_t ng = ((int32_t)g_song.gen_mode + e) % (int32_t)GEN_NMODES;
-            if (ng < 0) ng += (int32_t)GEN_NMODES;
-            g_song.gen_mode = (uint8_t)ng;
-            song_compose(g_patch.style, g_patch.seed, g_patch.root_key);
-            g_ui.dirty_mask |= 7u;
-        } else {
-            /* Elsewhere, SELECT cycles pages smoothly */
-            int32_t np = ((int32_t)g_ui.page + e) % (int32_t)PAGE_COUNT;
-            if (np < 0) np += (int32_t)PAGE_COUNT;
-            g_ui.page = (uint8_t)np;
-            g_ui.dirty_mask |= 7u;
-        }
-    }
-    if ((e = fm1_enc_take(ENC_KNOB1)) != 0) gaze_turn_knob(0u, e);
-    if ((e = fm1_enc_take(ENC_KNOB2)) != 0) gaze_turn_knob(1u, e);
-    if ((e = fm1_enc_take(ENC_KNOB3)) != 0) gaze_turn_knob(2u, e);
-    if ((e = fm1_enc_take(ENC_KNOB4)) != 0) gaze_turn_knob(3u, e);
+    /* 3) Read 7 rotary encoders (physical + Big Screen remote panel) */
+    {
+        int8_t sr_knob_idx = -1;
+        uint8_t prev_page = g_ui.page;
+        uint8_t prev_preset = g_ui.preset_idx;
+        int32_t pe;
 
-    /* 4) Pump MIDI in */
-    gaze_midi_in();
-
-    /* 5) Update LEDs for keys & 14 buttons */
-    base = (uint32_t)(53 + 12 * (int32_t)g_ui.oct);
-    for (k = 0u; k < GAZE_NV; k++) {
-        if (g_voices[k].gate && g_voices[k].note >= base && g_voices[k].note < base + 27u) {
-            uint32_t bit = 1u << (g_voices[k].note - base);
-            if (g_voices[k].is_song) song_lit |= bit;
-            else                     live_lit |= bit;
+        pe = fm1_enc_take(ENC_PRESETS);
+#ifdef FM1_LIVE_SUPPORT
+        fm1_live_po_knob(6u, pe);
+        e = pe + fm1_live_take_enc(6u);
+#else
+        e = pe;
+#endif
+        if (e != 0) {
+            int32_t np = ((int32_t)g_ui.preset_idx + e) % (int32_t)GAZE_NPRESETS;
+            if (np < 0) np += (int32_t)GAZE_NPRESETS;
+            gaze_load_preset((uint32_t)np);
         }
-    }
-    for (k = 0u; k < 27u; k++) {
-        fm1_led_key(KEY_LED(k), (live_lit >> k) & 1u);
-        fm1_led_key_glow(KEY_LED(k), (song_lit >> k) & 1u);
-    }
-    fm1_led_key(BTN_OCT_DOWN, g_ui.oct < 0);
-    fm1_led_key(BTN_OCT_UP,   g_ui.oct > 0);
-    fm1_led_key(BTN_HOME, g_ui.page == PAGE_HOME || g_ui.page == PAGE_HOME_2);
-    fm1_led_key(BTN_FX,   g_ui.page == PAGE_FX_A || g_ui.page == PAGE_FX_B || g_ui.page == PAGE_FX_C ||
-                          g_ui.page == PAGE_FX_BYP1 || g_ui.page == PAGE_FX_BYP2 || g_ui.page == PAGE_FX_PADS);
-    fm1_led_key(BTN_ENV,  g_ui.page == PAGE_ENV);
-    fm1_led_key(BTN_LFO,  g_ui.page == PAGE_LFO);
-    fm1_led_key(BTN_EDIT, g_ui.page == PAGE_EDIT);
-    fm1_led_key(BTN_SEQ,  g_ui.page == PAGE_SEQ || g_ui.page == PAGE_SEQ_2 || g_ui.page == PAGE_SEQ_3 || g_ui.page == PAGE_SEQ_4);
-    fm1_led_key(BTN_ARP,  g_ui.page == PAGE_ARP || g_ui.page == PAGE_ARP_2);
-    fm1_led_key(BTN_GLO,  g_ui.page == PAGE_GLO || g_ui.page == PAGE_GLO_2);
-    fm1_led_key(BTN_SEL,  g_ui.sel_held || g_punch_fx != 0u);
-    fm1_led_key(BTN_PLAY, g_song.playing && (g_song.beat_flash > 0u));
-    fm1_led_key_glow(BTN_PLAY, g_song.playing);
-    fm1_led_key(BTN_REC,  g_rec_armed && (!g_song.playing || g_song.beat_flash == 0u));
-    fm1_led_key_glow(BTN_REC, g_rec_armed);
-    fm1_led_key(BTN_SAVE, g_flash_dirty);
+
+        pe = fm1_enc_take(ENC_ALGORITHM);
+#ifdef FM1_LIVE_SUPPORT
+        fm1_live_po_knob(5u, pe);
+        e = pe + fm1_live_take_enc(1u);
+#else
+        e = pe;
+#endif
+        if (e != 0) {
+            if (g_ui.page == PAGE_SEQ) {
+                /* On SEQ page, ALGO encoder changes Song Key (C..B) */
+                int32_t nk = ((int32_t)g_patch.root_key + e) % 12;
+                if (nk < 0) nk += 12;
+                g_patch.root_key = (uint8_t)nk;
+                song_compose(g_patch.style, g_patch.seed, g_patch.root_key);
+                g_ui.dirty_mask |= 15u;
+#ifdef FM1_LIVE_SUPPORT
+                fm1_live_sr_knob("KEY", NOTE_NAMES[g_patch.root_key % 12u], now);
+#endif
+            } else if (g_ui.page == PAGE_FX_C) {
+                /* On GTR+ page, ALGO encoder adjusts Reverse Reverb Time (109..345 ms) */
+                g_patch.rev_time = clamp_u8((int32_t)g_patch.rev_time + e * 3, 0, 100);
+                g_ui.dirty_mask |= 6u;
+#ifdef FM1_LIVE_SUPPORT
+                { char nb[8]; ui_fmt_u(nb, g_patch.rev_time); fm1_live_sr_knob("REV TIME", nb, now); }
+#endif
+            } else {
+                /* On Synth pages, ALGO encoder selects FM Algorithm 1..8! */
+                int32_t na = ((int32_t)g_patch.algo + e) & 7;
+                g_patch.algo = (uint8_t)na;
+                g_ui.dirty_mask |= 6u;
+#ifdef FM1_LIVE_SUPPORT
+                { char nb[8]; ui_fmt_u(nb, (uint32_t)g_patch.algo + 1u); fm1_live_sr_knob("ALGO", nb, now); }
+#endif
+            }
+        }
+
+        pe = fm1_enc_take(ENC_SELECT);
+#ifdef FM1_LIVE_SUPPORT
+        fm1_live_po_knob(4u, pe);
+        e = pe + fm1_live_take_enc(0u);
+#else
+        e = pe;
+#endif
+        if (e != 0) {
+            if (g_ui.page == PAGE_SEQ) {
+                /* On SEQ page, SELECT cycles Tessera-inspired Generator (GAZE/EUCLID/MARKOV/TURING/DRIFT/ANSWER) */
+                int32_t ng = ((int32_t)g_song.gen_mode + e) % (int32_t)GEN_NMODES;
+                if (ng < 0) ng += (int32_t)GEN_NMODES;
+                g_song.gen_mode = (uint8_t)ng;
+                song_compose(g_patch.style, g_patch.seed, g_patch.root_key);
+                g_ui.dirty_mask |= 7u;
+#ifdef FM1_LIVE_SUPPORT
+                fm1_live_sr_knob("GEN", GEN_NAMES[g_song.gen_mode % GEN_NMODES], now);
+#endif
+            } else {
+                /* Elsewhere, SELECT cycles pages smoothly */
+                int32_t np = ((int32_t)g_ui.page + e) % (int32_t)PAGE_COUNT;
+                if (np < 0) np += (int32_t)PAGE_COUNT;
+                g_ui.page = (uint8_t)np;
+                g_ui.dirty_mask |= 7u;
+            }
+        }
+
+        {
+            static const uint8_t K_ENC[4] = { ENC_KNOB1, ENC_KNOB2, ENC_KNOB3, ENC_KNOB4 };
+            uint32_t ki;
+            for (ki = 0u; ki < 4u; ki++) {
+                pe = fm1_enc_take(K_ENC[ki]);
+#ifdef FM1_LIVE_SUPPORT
+                fm1_live_po_knob((uint8_t)ki, pe);
+                e = pe + fm1_live_take_enc((uint8_t)(2u + ki));
+#else
+                e = pe;
+#endif
+                if (e != 0) {
+                    gaze_turn_knob(ki, e);
+                    sr_knob_idx = (int8_t)ki;
+                }
+            }
+        }
+
+        /* 4) Pump MIDI in */
+        gaze_midi_in();
+
+        /* 5) Update LEDs for keys & 14 buttons */
+        base = (uint32_t)(53 + 12 * (int32_t)g_ui.oct);
+        for (k = 0u; k < GAZE_NV; k++) {
+            if (g_voices[k].gate && g_voices[k].note >= base && g_voices[k].note < base + 27u) {
+                uint32_t bit = 1u << (g_voices[k].note - base);
+                if (g_voices[k].is_song) song_lit |= bit;
+                else                     live_lit |= bit;
+            }
+        }
+        for (k = 0u; k < 27u; k++) {
+            fm1_led_key(KEY_LED(k), (live_lit >> k) & 1u);
+            fm1_led_key_glow(KEY_LED(k), (song_lit >> k) & 1u);
+        }
+        {
+            uint16_t b_lit = 0u, b_glow = 0u;
+            int on_oct_d = g_ui.oct < 0;
+            int on_oct_u = g_ui.oct > 0;
+            int on_home  = g_ui.page == PAGE_HOME || g_ui.page == PAGE_HOME_2;
+            int on_fx    = g_ui.page == PAGE_FX_A || g_ui.page == PAGE_FX_B || g_ui.page == PAGE_FX_C ||
+                           g_ui.page == PAGE_FX_BYP1 || g_ui.page == PAGE_FX_BYP2;
+            int on_env   = g_ui.page == PAGE_ENV;
+            int on_lfo   = g_ui.page == PAGE_LFO;
+            int on_edit  = g_ui.page == PAGE_EDIT;
+            int on_seq   = g_ui.page == PAGE_SEQ || g_ui.page == PAGE_SEQ_2 || g_ui.page == PAGE_SEQ_3 || g_ui.page == PAGE_SEQ_4;
+            int on_arp   = g_ui.page == PAGE_ARP || g_ui.page == PAGE_ARP_2 || g_ui.page == PAGE_FX_PADS;
+            int on_glo   = g_ui.page == PAGE_GLO || g_ui.page == PAGE_GLO_2;
+            int on_sel   = g_ui.sel_held || g_punch_fx != 0u;
+            int on_play  = g_song.playing && (g_song.beat_flash > 0u);
+            int gl_play  = g_song.playing != 0u;
+            int on_rec   = g_rec_armed && (!g_song.playing || g_song.beat_flash == 0u);
+            int gl_rec   = g_rec_armed != 0u;
+            int on_save  = g_flash_dirty != 0u;
+
+            fm1_led_key(BTN_OCT_DOWN, on_oct_d);
+            fm1_led_key(BTN_OCT_UP,   on_oct_u);
+            fm1_led_key(BTN_HOME,     on_home);
+            fm1_led_key(BTN_FX,       on_fx);
+            fm1_led_key(BTN_ENV,      on_env);
+            fm1_led_key(BTN_LFO,      on_lfo);
+            fm1_led_key(BTN_EDIT,     on_edit);
+            fm1_led_key(BTN_SEQ,      on_seq);
+            fm1_led_key(BTN_ARP,      on_arp);
+            fm1_led_key(BTN_GLO,      on_glo);
+            fm1_led_key(BTN_SEL,      on_sel);
+            fm1_led_key(BTN_PLAY,     on_play);
+            fm1_led_key_glow(BTN_PLAY, gl_play);
+            fm1_led_key(BTN_REC,      on_rec);
+            fm1_led_key_glow(BTN_REC,  gl_rec);
+            fm1_led_key(BTN_SAVE,     on_save);
+
+#if !BOARD_SMK37 && defined(FM1_LIVE_SUPPORT)
+            if (on_oct_d) b_lit |= (uint16_t)(1u << 0);
+            if (on_oct_u) b_lit |= (uint16_t)(1u << 1);
+            if (on_fx)    b_lit |= (uint16_t)(1u << 2);
+            if (on_sel)   b_lit |= (uint16_t)(1u << 3);
+            if (on_env)   b_lit |= (uint16_t)(1u << 4);
+            if (on_lfo)   b_lit |= (uint16_t)(1u << 5);
+            if (on_edit)  b_lit |= (uint16_t)(1u << 6);
+            if (on_glo)   b_lit |= (uint16_t)(1u << 7);
+            if (on_home)  b_lit |= (uint16_t)(1u << 8);
+            if (on_save)  b_lit |= (uint16_t)(1u << 9);
+            if (on_arp)   b_lit |= (uint16_t)(1u << 10);
+            if (on_seq)   b_lit |= (uint16_t)(1u << 11);
+            if (on_play)  b_lit |= (uint16_t)(1u << 12);
+            if (on_rec)   b_lit |= (uint16_t)(1u << 13);
+            if (gl_play)  b_glow |= (uint16_t)(1u << 12);
+            if (gl_rec)   b_glow |= (uint16_t)(1u << 13);
+            {
+                uint8_t want_full = 0u, want_where = 0u;
+                fm1_live_tick(now, (uint16_t)fm1_in.buttons, fm1_in.notes, g_ui.oct,
+                              g_master_7bit, live_lit, song_lit, b_lit, b_glow,
+                              &want_full, &want_where);
+                if (want_full) {
+                    g_screensaver = 0u;
+                    g_ui.dirty_mask = 15u;
+                }
+                if (want_where) {
+                    char wb[220];
+                    if (g_ui.dirty_mask & 4u) { ui_draw_knobs(); g_ui.dirty_mask &= ~4u; }
+                    ui_format_where(wb, sizeof wb);
+                    fm1_live_sr_say(1u, wb);
+                }
+            }
+#else
+            (void)b_lit; (void)b_glow;
+#endif
+        }
 
 #if BOARD_SMK37
-    for (k = 0u; k < 16u; k++) {
-        uint32_t w = k < 8u ? k + 8u : k - 8u;
-        uint32_t on_l = (live_lit >> SMK_WHITE[w]) & 1u;
-        uint32_t on_s = (song_lit >> SMK_WHITE[w]) & 1u;
-        padled_set(k, on_l ? 220 : on_s ? 140 : 12, on_l ? 90 : on_s ? 24 : 3, on_l ? 140 : on_s ? 68 : 8);
-    }
-    padled_flush();
-#endif
-
-    /* 6) Periodic animation & song-change dirty checks (throttled ~15 fps for snappy SPI!) */
-    if (g_song.playing != g_last_song_play || g_song.section != g_last_song_sec ||
-        (g_song.beat_flash > 0u) != g_last_beat_flash) {
-        g_last_song_play = g_song.playing;
-        g_last_song_sec = g_song.section;
-        g_last_beat_flash = (g_song.beat_flash > 0u) ? 1u : 0u;
-        g_ui.dirty_mask |= 3u;
-    }
-    if (g_song.chord_idx != g_last_song_chord) {
-        g_last_song_chord = g_song.chord_idx;
-        g_ui.dirty_mask |= 2u;
-    }
-    if (live_lit != g_lit_live_drawn || song_lit != g_lit_song_drawn) {
-        g_lit_live_drawn = live_lit;
-        g_lit_song_drawn = song_lit;
-        g_ui.dirty_mask |= 8u;
-    }
-    if (g_ui.toast_until_ms && now >= g_ui.toast_until_ms) {
-        g_ui.toast_until_ms = 0u;
-        g_ui.dirty_mask |= 8u;
-    }
-    /* Refresh live oscilloscope / VU meters / Whammy bar meter / Step-Seq playhead ~15 fps */
-    if ((g_ui.page == PAGE_HOME || g_ui.page == PAGE_HOME_2 ||
-         g_ui.page == PAGE_GLO  || g_ui.page == PAGE_GLO_2  ||
-         g_ui.page == PAGE_FX_C || g_ui.page == PAGE_FX_PADS ||
-         g_rec_armed || g_user_seq_mode) && (now - g_ui.last_anim_ms >= 66u)) {
-        g_ui.last_anim_ms = now;
-        g_ui.dirty_mask |= 2u;
-    }
-
-    /* 7) Redraw only dirty strips (or ambient oscilloscope screensaver when idle 2+ min) */
-    g_idle_ok = 1u;
-#ifndef DINGHY_WASM
-    if (g_screensaver) {
-        if (g_ss_anim_ms == 0u || (uint32_t)(now - g_ss_anim_ms) >= 80u) {
-            g_ss_anim_ms = now;
-            ui_draw_screensaver(now);
+        for (k = 0u; k < 16u; k++) {
+            uint32_t w = k < 8u ? k + 8u : k - 8u;
+            uint32_t on_l = (live_lit >> SMK_WHITE[w]) & 1u;
+            uint32_t on_s = (song_lit >> SMK_WHITE[w]) & 1u;
+            padled_set(k, on_l ? 220 : on_s ? 140 : 12, on_l ? 90 : on_s ? 24 : 3, on_l ? 140 : on_s ? 68 : 8);
         }
-        g_ui.dirty_mask = 0u;
-    } else
+        padled_flush();
 #endif
-    {
-        if (g_ui.dirty_mask & 1u) ui_draw_header();
-        if (g_ui.dirty_mask & 2u) ui_draw_center();
-        if (g_ui.dirty_mask & 4u) ui_draw_knobs();
-        if (g_ui.dirty_mask & 8u) ui_draw_keys(live_lit, song_lit, now);
-        g_ui.dirty_mask = 0u;
+
+        /* 6) Periodic animation & song-change dirty checks (throttled ~15 fps for snappy SPI!) */
+        if (g_song.playing != g_last_song_play || g_song.section != g_last_song_sec ||
+            (g_song.beat_flash > 0u) != g_last_beat_flash) {
+            g_last_song_play = g_song.playing;
+            g_last_song_sec = g_song.section;
+            g_last_beat_flash = (g_song.beat_flash > 0u) ? 1u : 0u;
+            g_ui.dirty_mask |= 3u;
+        }
+        if (g_song.chord_idx != g_last_song_chord) {
+            g_last_song_chord = g_song.chord_idx;
+            g_ui.dirty_mask |= 2u;
+        }
+        if (live_lit != g_lit_live_drawn || song_lit != g_lit_song_drawn) {
+            g_lit_live_drawn = live_lit;
+            g_lit_song_drawn = song_lit;
+            g_ui.dirty_mask |= 8u;
+        }
+        if (g_ui.toast_until_ms && now >= g_ui.toast_until_ms) {
+            g_ui.toast_until_ms = 0u;
+            g_ui.dirty_mask |= 8u;
+        }
+        /* Refresh live oscilloscope / VU meters / Whammy bar meter / Step-Seq playhead ~15 fps */
+        if ((g_ui.page == PAGE_HOME || g_ui.page == PAGE_HOME_2 ||
+             g_ui.page == PAGE_GLO  || g_ui.page == PAGE_GLO_2  ||
+             g_ui.page == PAGE_FX_C || g_ui.page == PAGE_FX_PADS ||
+             g_rec_armed || g_user_seq_mode) && (now - g_ui.last_anim_ms >= 66u)) {
+            g_ui.last_anim_ms = now;
+            g_ui.dirty_mask |= 2u;
+        }
+
+        /* 7) Redraw only dirty strips (or ambient oscilloscope screensaver when idle 2+ min) */
+        g_idle_ok = 1u;
+#ifndef DINGHY_WASM
+        if (g_screensaver) {
+            if (g_ss_anim_ms == 0u || (uint32_t)(now - g_ss_anim_ms) >= 80u) {
+                g_ss_anim_ms = now;
+                ui_draw_screensaver(now);
+            }
+            g_ui.dirty_mask = 0u;
+        } else
+#endif
+        {
+            if (g_ui.dirty_mask & 1u) ui_draw_header();
+            if (g_ui.dirty_mask & 2u) ui_draw_center();
+            if (g_ui.dirty_mask & 4u) ui_draw_knobs();
+            if (g_ui.dirty_mask & 8u) ui_draw_keys(live_lit, song_lit, now);
+            g_ui.dirty_mask = 0u;
+        }
+        g_idle_ok = 0u;
+
+#ifdef FM1_LIVE_SUPPORT
+        if (sr_knob_idx >= 0 && sr_knob_idx < 4 && g_sr_lbl[sr_knob_idx]) {
+            fm1_live_sr_knob(g_sr_lbl[sr_knob_idx], g_sr_val[sr_knob_idx], now);
+        } else if (g_ui.page != prev_page) {
+            fm1_live_sr_say(1u, PAGE_NAMES[g_ui.page % PAGE_COUNT]);
+        } else if (g_ui.preset_idx != prev_preset) {
+            fm1_live_sr_say(1u, g_patch.name);
+        }
+#else
+        (void)sr_knob_idx; (void)prev_page; (void)prev_preset;
+#endif
     }
-    g_idle_ok = 0u;
 }
 
 static void app_main(void)

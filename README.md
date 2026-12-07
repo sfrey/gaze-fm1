@@ -1,9 +1,9 @@
-# GAZE-1 v0.8 beta — Shoegaze Synthesizer, Effects Rig & Song Creator for M-VAVE FM-1
+# GAZE-1 v0.9 beta — Shoegaze Synthesizer, Effects Rig & Song Creator for M-VAVE FM-1
 
 **GAZE-1** (firmware identity `FM-1_960`) is an open-source, pure-integer shoegaze synthesizer, 7-pedal stereo effects rig, generative song engine, and 8-slot sequence song composer for the **M-VAVE FM-1** handheld synth—plus a bit-exact **WebAssembly browser studio** running the exact same C firmware.
 
 - **Live Web Studio (GitHub Pages):** https://sfrey.github.io/gaze-fm1/
-- **Firmware Download (`v0.8 beta`):** https://sfrey.github.io/gaze-fm1/download.html
+- **Firmware Download (`v0.9 beta`):** https://sfrey.github.io/gaze-fm1/download.html
 - **Full User Manual:** [docs/MANUAL.md](docs/MANUAL.md) · https://sfrey.github.io/gaze-fm1/manual.html
 - **1-Page Printable Cheat Sheet:** [docs/CHEATSHEET.md](docs/CHEATSHEET.md) · https://sfrey.github.io/gaze-fm1/cheatsheet.html
 
@@ -42,7 +42,7 @@ Open the [Live Web Studio](https://sfrey.github.io/gaze-fm1/) or [web/gaze-fm1-s
 - **7-Pedal Shoegaze Rig + Cloud Freeze**: 3-mode Reverse Reverb (`Reverse Gate`, `Cloud Bloom`, `True Backward`), Asymmetric/Octave Fuzz, Analog Amp Tremolo, Chorus, Delay, Hall, Shimmer, Pre/Post-Fuzz routing toggle, spring-loaded Glide Whammy Bar, and latched **Infinite Cloud Freeze** (`SEL + B3` / Web / MIDI CC 66).
 - **Generative Song Engine & Living-Band Variation**: 8 shoegaze styles, 6 generative engines, 4 harmonic form pacing styles, 3 breathing & space modes, automatic Cycle 2+ evolution (`EVOLVE`), and organic per-bar micro-variation (subtle BPM rubato, occasional 3/4 · 7/8 · 5/4 slips, chord-length holds, tremolo, and fuzz/cabinet drift).
 - **8-Slot Sequence Song Composer**: Step-record or live-overdub into `S1–S8` with Note Ties, Undo, `1× / ½×` step rate, Slot Copy, **Bar-Quantized Live Queueing**, **16-Step Song Chain**, **4-Section Song Mapper** (`INTRO / VERSE / WALL! / HAZE`), and **Solo vs. `+ Backing Band`** toggle.
-- **Hardware & Offline PWA Studio**: Custom crimson waveform boot splash and real-time `CPU XX% PK YY%` headroom meter (`GLO` 2×) on the FM-1 TFT; installable offline PWA Web Studio with hot-plug Web MIDI, Tap Tempo, Stereo WAV recorder, Type 1 `.mid` export, and portable `.gaze.json` song-bank save/load.
+- **Hardware, FM-1 Live & Offline PWA Studio**: Custom crimson waveform boot splash, sub-page LCD breadcrumb dots, and real-time `CPU XX% PK YY%` headroom meter (`GLO` 2×) on the FM-1 TFT; full **FM-1 Live** USB-MIDI companion support (Screen Reader with `words/` dictionary, Big Screen RLE Mirror, Key Lights & Remote Panel, and PANEL OUT); installable offline PWA Web Studio with hot-plug Web MIDI, Tap Tempo, Stereo WAV recorder, Type 1 `.mid` export, and portable `.gaze.json` song-bank save/load.
 
 ---
 

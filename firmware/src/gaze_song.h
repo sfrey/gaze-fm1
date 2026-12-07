@@ -100,6 +100,8 @@ typedef struct {
     int8_t   bpm_drift;             /* organic per-bar tempo drift (-4..+4 BPM) */
     uint8_t  bar_steps;             /* active bar length: 16 (4/4), 12 (3/4), 14 (7/8), or 20 (5/4) */
     uint8_t  bar_step_pos;          /* 0..bar_steps-1 raw step position in current bar */
+    uint8_t  pick_var;              /* 0..3 temporary per-bar playing-style variation, 255 = home pick_mode */
+    uint8_t  chord_hold_cnt;        /* consecutive bars held on current chord (caps random stretch cleanly) */
 } gaze_song_t;
 
 static gaze_song_t g_song;
@@ -804,10 +806,18 @@ static void song_start(void)
     g_song.bar_steps = 16u;
     g_song.bar_step_pos = 15u;
     g_song.bpm_drift = 0;
+    g_song.pick_var = 255u;
+    g_song.chord_hold_cnt = 0u;
     g_rand_fuzz_off = 0;
     g_rand_cab_off = 0;
     g_rand_trem_dp_off = 0;
     g_rand_trem_rt_off = 0;
+    g_rand_rev_off = 0;
+    g_rand_cho_off = 0;
+    g_rand_dly_off = 0;
+    g_rand_hall_off = 0;
+    g_rand_shim_off = 0;
+    g_rand_wow_off = 0;
     g_song.section = SEC_INTRO;
     g_user_seq_pos = 0u;
     g_user_seq_last_note = 0u;
@@ -829,6 +839,8 @@ static void song_stop(void)
     g_song.bpm_drift = 0;
     g_song.bar_steps = 16u;
     g_song.bar_step_pos = 0u;
+    g_song.pick_var = 255u;
+    g_song.chord_hold_cnt = 0u;
     g_section_fuzz_boost = 0;
     g_section_wash_boost = 0;
     g_section_cab_boost  = 0;
@@ -837,6 +849,12 @@ static void song_stop(void)
     g_rand_cab_off       = 0;
     g_rand_trem_dp_off   = 0;
     g_rand_trem_rt_off   = 0;
+    g_rand_rev_off       = 0;
+    g_rand_cho_off       = 0;
+    g_rand_dly_off       = 0;
+    g_rand_hall_off      = 0;
+    g_rand_shim_off      = 0;
+    g_rand_wow_off       = 0;
     g_lead.harm_lvl_tgt  = 0u;
     gaze_release_song_voices();
 }
@@ -880,11 +898,14 @@ static void song_strum_chord(const gaze_chord_t *ch, uint32_t root_key, uint8_t 
 {
     uint32_t airy_reg = (g_patch.style == STYLE_AMBIENT || g_patch.style == STYLE_SOUVLAKI) ? 1u : 0u;
     uint32_t r_pc = (root_key + (uint32_t)ch->root_off) % 12u;
-    uint32_t base_note = pitch_above(airy_reg ? 49u : 46u, r_pc);
-    uint32_t quiet_song = (g_patch.style == STYLE_AMBIENT || g_patch.style == STYLE_SOUVLAKI || g_patch.style == STYLE_SOMETIMES || section == SEC_HAZE) ? 1u : 0u;
-    uint16_t stagger = quiet_song ? (uint16_t)(110u + (uint16_t)g_patch.strum * 4u)
-                                  : (uint16_t)(22u + (uint16_t)(g_patch.strum >> 2)); /* <1 ms unified chord hit! */
+    uint32_t gtr_floor = (g_patch.guitar_model == GTR_BARITONE) ? 41u : (airy_reg ? 49u : 46u);
+    uint32_t base_note = pitch_above(gtr_floor, r_pc);
+    uint32_t quiet_song = (g_patch.style == STYLE_AMBIENT || g_patch.style == STYLE_SOUVLAKI || (g_patch.style == STYLE_SOMETIMES && g_patch.fuzz < 60u) || section == SEC_HAZE) ? 1u : 0u;
+    uint32_t hr = song_rand();
+    uint16_t stagger = quiet_song ? (uint16_t)(72u + (uint16_t)g_patch.strum * 2u + (uint16_t)(hr & 23u))
+                                  : (uint16_t)(20u + (uint16_t)(g_patch.strum >> 2) + (uint16_t)(hr & 7u));
     uint32_t k, vel_base = (strum_type == 3u) ? 110u : (strum_type == 1u) ? 92u : 78u;
+    vel_base = (uint32_t)((int32_t)vel_base + (int32_t)((hr >> 8) % 11u) - 5); /* subtle +-5 human strum dynamics */
     if (section == SEC_INTRO) vel_base = (vel_base * 78u) / 100u;
     if (section == SEC_WALL)  vel_base = (vel_base * 110u) / 100u;
     if (vel_base > 124u) vel_base = 124u;
@@ -895,7 +916,7 @@ static void song_strum_chord(const gaze_chord_t *ch, uint32_t root_key, uint8_t 
         else                  g_ks_arm_tgt = -((int32_t)g_patch.glide * 14);
     }
 
-    uint8_t pm = g_song.pick_mode;
+    uint8_t pm = (g_song.pick_var < 4u) ? g_song.pick_var : g_song.pick_mode;
     if (quiet_song && pm == PICK_ARP_UP && section != SEC_WALL && st != 0u) {
         /* Glistening 12-string / dream-pop picking on quieter songs only */
         uint32_t idx = g_song.arp_idx & 3u;
@@ -1028,15 +1049,31 @@ static void song_audio_tick(uint32_t n_frames)
         else if (g_song.bar < 20u)   g_song.section = SEC_WALL;
         else                         g_song.section = SEC_HAZE;
 
-        /* Organic per-bar micro-variation on all preset & generated songs:
-         * BPM rubato, occasional time-signature slip, tremolo & distortion/cab drift */
-        uint32_t rv = song_rand();
+        /* Organic per-bar micro-variation:
+         * Smooth pedalboard drift (fuzz/cab/trem/rev/chorus/delay/hall/shimmer/wobble),
+         * subtle playing-style shifts, and bounded chord-length breathing — all locked on bar downbeats! */
+        uint32_t rv  = song_rand();
+        uint32_t rv2 = song_rand();
+        g_rand_fuzz_off    = song_drift_walk(g_rand_fuzz_off,    rv,       2,  8);
+        g_rand_cab_off     = song_drift_walk(g_rand_cab_off,     rv >> 3,  2,  6);
+        g_rand_trem_dp_off = song_drift_walk(g_rand_trem_dp_off, rv >> 6,  3, 10);
+        g_rand_trem_rt_off = song_drift_walk(g_rand_trem_rt_off, rv >> 9,  2,  8);
+        g_rand_rev_off     = song_drift_walk(g_rand_rev_off,     rv2,      3,  9);
+        g_rand_cho_off     = song_drift_walk(g_rand_cho_off,     rv2 >> 3, 2,  8);
+        g_rand_dly_off     = song_drift_walk(g_rand_dly_off,     rv2 >> 6, 2,  8);
+        g_rand_hall_off    = song_drift_walk(g_rand_hall_off,    rv2 >> 9, 2,  7);
+        g_rand_shim_off    = song_drift_walk(g_rand_shim_off,    rv2 >> 12,2,  8);
+        g_rand_wow_off     = song_drift_walk(g_rand_wow_off,     rv2 >> 15,2,  6);
+
+        /* Subtle per-bar guitar playing-style variation (~22% chance on non-Wall bars, returns home otherwise) */
+        if (g_song.section != SEC_WALL && ((rv2 >> 18) & 31u) < 7u) {
+            g_song.pick_var = (uint8_t)((g_song.pick_mode + 1u + ((rv2 >> 23) % 3u)) & 3u);
+        } else {
+            g_song.pick_var = 255u;
+        }
+
         if (!g_user_seq_mode) {
-            g_song.bpm_drift = (int8_t)song_drift_walk(g_song.bpm_drift, rv, 1, 4);
-            g_rand_fuzz_off    = song_drift_walk(g_rand_fuzz_off,    rv >> 3,  2, 8);
-            g_rand_cab_off     = song_drift_walk(g_rand_cab_off,     rv >> 6,  2, 6);
-            g_rand_trem_dp_off = song_drift_walk(g_rand_trem_dp_off, rv >> 9,  3, 10);
-            g_rand_trem_rt_off = song_drift_walk(g_rand_trem_rt_off, rv >> 12, 2, 8);
+            g_song.bpm_drift = (int8_t)song_drift_walk(g_song.bpm_drift, rv >> 12, 1, 3);
             if (!g_custom_prog_on && g_song.bar > 0u) {
                 uint32_t ts = (rv >> 15) & 31u;
                 if (ts < 2u)      g_song.bar_steps = 12u; /* occasional 3/4 bar */
@@ -1046,11 +1083,15 @@ static void song_audio_tick(uint32_t n_frames)
             } else {
                 g_song.bar_steps = 16u;
             }
+        } else {
+            /* Keep tempo & 4/4 bar grid strictly locked when accompanying a user sequence */
+            g_song.bpm_drift = 0;
+            g_song.bar_steps = 16u;
         }
 
         if (g_custom_prog_on) {
-            /* User's custom 4-bar chord loop always steps cleanly bar-by-bar */
-            g_song.chord_idx = (uint8_t)(g_song.bar & 3u);
+            /* User's custom 4-bar chord loop: hold each chord for 2 bars (+1 extra bar) */
+            g_song.chord_idx = (uint8_t)((g_song.bar >> 1) & 3u);
             g_song.cur_prog_id = g_song.prog_verse;
         } else {
             uint8_t fs = g_song.form_style;
@@ -1061,6 +1102,8 @@ static void song_audio_tick(uint32_t n_frames)
             } else if (g_song.chord_bars == 2u && g_song.section != SEC_WALL) {
                 cb = 2u;
             }
+            /* Hold each chord for +1 extra bar (1->2, 2->3, capped at 4 for full Intro/Haze drone) */
+            if (cb < 4u) cb = (uint8_t)(cb + 1u);
             uint8_t cmask = (fs == FORM_TWO_CHORD && g_song.section != SEC_WALL) ? 1u : 3u;
             g_song.chord_idx = (uint8_t)((g_song.bar / cb) & cmask);
 
@@ -1077,18 +1120,22 @@ static void song_audio_tick(uint32_t n_frames)
                 else                                 g_song.cur_prog_id = g_song.prog_verse;
             }
 
-            /* Subtle chord-length variation: occasionally stretch a chord by +1 bar or advance 1 bar early */
+            /* Bounded chord-length variation: gently stretch +1 bar (~22% if held < cb+1) or advance 1 bar early (~15%) */
             if (!g_user_seq_mode && g_song.prev_chord_idx != 255u && g_song.cur_prog_id == old_pr) {
                 uint32_t cl = (rv >> 20) & 31u;
-                if (g_song.chord_idx != old_ch && cl < 6u) {
+                if (g_song.chord_idx != old_ch && cl < 7u && g_song.chord_hold_cnt < (uint8_t)(cb + 1u)) {
                     g_song.chord_idx = old_ch; /* dreamy +1 bar chord hold */
-                } else if (g_song.chord_idx == old_ch && cl >= 28u) {
+                } else if (g_song.chord_idx == old_ch && cl >= 27u && g_song.chord_hold_cnt >= 1u) {
                     g_song.chord_idx = (uint8_t)((old_ch + 1u) & cmask); /* subtle early chord push */
                 }
             }
         }
-        if (g_song.prev_chord_idx != 255u && g_song.chord_idx == old_ch && g_song.cur_prog_id == old_pr)
+        if (g_song.prev_chord_idx != 255u && g_song.chord_idx == old_ch && g_song.cur_prog_id == old_pr) {
             held_chord_bar = 1u;
+            if (g_song.chord_hold_cnt < 8u) g_song.chord_hold_cnt++;
+        } else {
+            g_song.chord_hold_cnt = 1u;
+        }
         g_song.prev_chord_idx = g_song.chord_idx;
     }
 
@@ -1103,7 +1150,8 @@ static void song_audio_tick(uint32_t n_frames)
                 gaze_seq_apply_slot_now(ms);
             }
         }
-        uint8_t step_mask = g_seq_rate_div ? 3u : 1u;
+        /* 2x longer sequence notes synced to the 2-bar chord grid: quarter notes at 1x, half notes at 1/2x */
+        uint8_t step_mask = g_seq_rate_div ? 7u : 3u;
         if ((st & step_mask) == 0u && g_rec_len > 0u) {
             uint8_t pos = g_user_seq_pos % g_rec_len;
             uint32_t b = (pos >> 3) & 3u;
@@ -1277,18 +1325,22 @@ static void song_audio_tick(uint32_t n_frames)
         g_bass.gate = 0u;
     }
 
-    /* 3) 4-Bar Phrased Counter-Lead Melody (100% instrumental Intro/Haze, sung Verse/Chorus!) */
+    /* 3) 8-Bar Stretched Phrased Counter-Lead Melody (2x longer notes synced to 2-bar chord holds!) */
+    uint8_t p_bar = (uint8_t)((g_song.bar >> 1) & 3u);
+    uint8_t p_st  = (uint8_t)(((g_song.bar & 1u) << 3) | (st >> 1));
     int inst_only = (sec == SEC_INTRO || sec == SEC_HAZE);
     int pre_wall_breath = (g_song.bar == 11u && st >= 8u);
     int lead_rest = inst_only || pre_wall_breath
-                 || (bm_mode == BREATH_FLOATING && ((sec == SEC_VERSE && g_song.bar < 6u) || (sec != SEC_WALL && bar_in_4 >= 2u)));
+                 || (bm_mode == BREATH_FLOATING && ((sec == SEC_VERSE && g_song.bar < 6u) || (sec != SEC_WALL && p_bar >= 2u)));
     /* Drive vocal formant openness from active section (closed oo/oh in Verse, open ah/oh in Chorus/Wall) */
-    g_lead.vowel_tgt = (sec == SEC_WALL) ? ((bar_in_4 == 3u) ? 1u : 2u)
-                     : (bar_in_4 >= 2u) ? 1u : 0u;
+    g_lead.vowel_tgt = (sec == SEC_WALL) ? ((p_bar == 3u) ? 1u : 2u)
+                     : (p_bar >= 2u) ? 1u : 0u;
     if (g_live_lead_mode || g_user_seq_mode) {
         /* Player performs live or user sequence drives g_lead over the backing band */
     } else {
-        int8_t cell = (sec == SEC_WALL) ? g_song.lead_b[bar_in_4][st] : g_song.lead_a[bar_in_4][st];
+        int8_t cell = ((st & 1u) == 0u)
+                    ? ((sec == SEC_WALL) ? g_song.lead_b[p_bar][p_st] : g_song.lead_a[p_bar][p_st])
+                    : (g_lead.gate ? LEAD_HOLD : LEAD_REST);
         if (cell >= 24) {
             /* User live-recorded melody note (exact MIDI note 24..108 — never muted by breath rests!) */
             uint32_t ln = (uint32_t)cell;

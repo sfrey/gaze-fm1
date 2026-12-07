@@ -31,10 +31,10 @@
     ['BPM', 'SONG', 'DRUMS', 'KIT'],          // 7 SEQ
     ['STRUM', 'CHORD', 'ARP', 'SWING'],       // 8 ARP
     ['WALL', 'BASS', 'MIDI', 'ORDER'],        // 9 GLO
-    ['SECT', 'CHRD', 'BEAT', 'WHAM'],         // 10 PERF (HOME 2)
+    ['GTR', 'LVOC', 'KIT', 'SCEN'],           // 10 BAND (HOME 2)
     ['PEDAL', 'STATE', 'ALL', 'ORDER'],       // 11 BYP (FX 4)
     ['CHOR', 'DLY', 'HALL', 'SHIM'],          // 12 BYP2 (unused)
-    ['PAD', 'STRM', 'STOP', 'KEY'],           // 13 PADS (FX 5)
+    ['PAD', 'STRM', 'STOP', 'KEY'],           // 13 PADS (ARP 3)
     ['SLOT', 'LLVL', 'LOCT', 'LVOC'],         // 14 SEQ2 (SEQ 2)
     ['BAR1', 'BAR2', 'BAR3', 'BAR4'],         // 15 MYCH (ARP 2)
     ['WIDE', 'SOLO', 'FDBK', 'SCEN'],         // 16 STUD (GLO 2)

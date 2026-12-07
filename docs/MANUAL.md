@@ -1,4 +1,4 @@
-# GAZE-1 v0.8 beta User Manual
+# GAZE-1 v0.9 beta User Manual
 
 GAZE-1 is a complete shoegaze synthesizer, stereo effects rig, generative song engine, and 8-slot sequence song composer for the **M-VAVE FM-1** hardware (`FM-1_960`) and its bit-exact **WebAssembly Studio**.
 
@@ -32,9 +32,9 @@ Both the M-VAVE FM-1 hardware and the Web Studio run the **exact same C firmware
 ### Right Side (2×6 Button Grid)
 | Top Row | Function | Bottom Row | Function |
 |---|---|---|---|
-| **FX** | Cycle 5 FX pages (`FX-A → FX-B → GTR+ → BYP → PADS`) | **HOME** | Cycle `HOME ↔ PERF` |
+| **FX** | Cycle 4 FX pages (`FX-A → FX-B → GTR+ → BYP`) | **HOME** | Cycle `HOME ↔ BAND` (Guitar, Vocal, Drum Kit, Scene) |
 | **SEL** | Tap: Rest (Step-Rec) / Tap Tempo or `EVOLVE` (`SEQ`) / FX Order (`FX-A/B`) / Trem Shape (`GTR+`). Hold + keys: Punch-In FX | **SAVE** | Save patch, 8 sequence slots, Song Chain & 4-Section Map to flash |
-| **ENV** | ADSR Envelope (`ATK · DEC · SUS · REL`) | **ARP** | Cycle `ARP ↔ MYCH` (Custom 4-Bar Chords). In Step-Rec: insert **Tie/Hold** |
+| **ENV** | ADSR Envelope (`ATK · DEC · SUS · REL`) | **ARP** | Cycle 3 Chord pages (`ARP → MYCH → PADS`). In Step-Rec: insert **Tie/Hold** |
 | **LFO** | Pitch/Wobble LFO (`RATE · DEPTH · OP2 · WOBBL`) | **SEQ** | Cycle 4 Sequencer pages (`SEQ → SEQ2 → SONG → SMAP`) |
 | **EDIT** | FM Operators (`DETUN · OP2RT · OP3LV · OP4FB`) | **PLAY** | Play / Stop song or user sequence (auto-disarms `REC`) |
 | **GLO** | Cycle `GLO ↔ STUD` | **REC** | Step-Record (stopped), Live Overdub (playing), or 4-Bar Chords (`MYCH`) |
@@ -137,3 +137,4 @@ Choose playback mode in **`PLAYBACK:`** (Web) or on **`SEQ` 3× (`SONG`)**:
 - **4 Scenes**: Hold **SEL** + **HOME / FX / ENV / LFO** to lock *Auto Form / Verse / Wall! / Bridge*.
 - **Web MIDI Controller Support**: Click **MIDI** in the Web Studio to connect any USB MIDI keyboard (including your FM-1) with hot-plug support: Notes, **Pitch Bend → Whammy Bar**, **CC 1 → Wash**, **CC 71 → Fuzz**, **CC 74 → Cab LP**, **CC 64 → Feedback Swell**, **CC 66 → Cloud Freeze**, and **24 PPQN MIDI Clock Sync**.
 - **Hardware Battery Icon, CPU Meter, Boot Splash & Screensaver**: On the physical FM-1, GAZE-1 displays a 1.8 s crimson waveform boot splash on power-on (press any key or button to skip immediately), shows a **persistent battery icon** in the top bar on every screen (rose-cream / amber / red), enters a dark **ambient oscilloscope screensaver** after 2 minutes of idle (playback keeps running uninterrupted; press any key/button or turn any knob to wake), and pressing **`GLO` (2× `STUD`)** shows live **`CPU XX%  PK YY%`** headroom (out of the 5.8 ms audio IRQ budget) in the bottom status bar.
+- **FM-1 Live Companion App Support (USB-MIDI)**: GAZE-1 enumerates as **`GAZE-1 FM-1`** and implements all four FM-1 Live protocols (silent until an app sends `HELLO`): **Screen Reader** (`F0 7D 53 52`, with GAZE-1's hosted words dictionary), **Big Screen Mirror** (`F0 7D 46 53 00/01`, RLE-encoded 240×240 RGB565), **Key Lights & Remote Panel** (`F0 7D 46 53 04/05/06/07`), and **PANEL OUT** (`F0 7D 50 4F`).

@@ -164,6 +164,16 @@ static uint32_t ota_take(void)
     uint32_t n, d, s = 0, i;
     if (!ota_frame_get(&p, &n))
         return 0;
+#ifdef FM1_LIVE_SUPPORT
+    if (n >= 4u && p[0] == 0x7Du &&
+        ((p[1] == 0x46u && p[2] == 0x53u) ||
+         (p[1] == 0x50u && p[2] == 0x4Fu) ||
+         (p[1] == 0x53u && p[2] == 0x52u))) {
+        fm1_live_rx(p, n);
+        ota_frame_done();
+        return 0;
+    }
+#endif
     d = ota_unpack7(p, n, ota_dec, sizeof ota_dec);
     ota_frame_done();
     if (d < 7u || d > sizeof ota_dec || ota_dec[0] != 0 || ota_dec[1] != 0x59 || ota_rd24(ota_dec + 3) + 7u != d)
