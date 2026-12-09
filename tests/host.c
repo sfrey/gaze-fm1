@@ -41,11 +41,12 @@ static volatile uint32_t fm1_ms;
 static struct {
     uint32_t notes, buttons, frames, adc_ok, adc_miss;
     uint64_t keys;
+    int16_t enc_steps[HOST_NENC];               /* (detents owed to the app, as hal/smk_input.h) */
     uint8_t key_vel[FM1_NKEY], fader[4];
     uint16_t wheel[2], batt, pad_raw[16], pad_base[16];
 } fm1_in = {.wheel = {535, 620}};               /* (the wheels at rest, as a unit reads them) */
-static uint8_t smk_store_cleared, smk_trim_ok;
-static uint32_t smk_jedec;
+static uint8_t smk_store_cleared __attribute__((unused)), smk_trim_ok __attribute__((unused));   /* (the hardware's) */
+static uint32_t smk_jedec __attribute__((unused));
 static uint8_t smk_pad_events;
 static int32_t host_q[2][64];                   /* 0: pad events, 1: outer keys (key << 8 | velocity, 0 = release) */
 static uint32_t host_qw[2], host_qr[2];
@@ -58,7 +59,7 @@ static void padled_set(uint32_t pad, uint8_t r, uint8_t g, uint8_t b) { if (pad 
 static void padled_flush(void) {}
 #else
 #define HOST_NENC 7
-static struct { uint32_t notes, buttons; } fm1_in;
+static struct { uint32_t notes, buttons; int16_t enc_steps[HOST_NENC]; } fm1_in;   /* (as hal/fm1_input.h) */
 #endif
 static uint32_t host_edges, host_rel, host_rel_next;   /* press edges, release edges (a tap's release: the call after) */
 static uint32_t fm1_input_edges(uint32_t *released)
@@ -71,8 +72,17 @@ static uint32_t fm1_input_edges(uint32_t *released)
     return b;
 }
 static uint32_t fm1_input_note_edges(void) { return 0; }   /* (the script sets fm1_in.notes) */
-static int32_t host_enc[HOST_NENC], host_enc_pos[HOST_NENC];   /* detents owed to the app; the position so far (the film's log) */
-static int32_t fm1_enc_take(uint32_t e) { int32_t v = host_enc[e % HOST_NENC]; host_enc[e % HOST_NENC] = 0; return v; }
+#define FM1_NENC HOST_NENC
+static int32_t host_enc_pos[HOST_NENC];         /* the position so far (the film's log); fm1_in.enc_steps: detents owed */
+static int32_t fm1_enc_take(uint32_t e) { int32_t v = fm1_in.enc_steps[e % HOST_NENC]; fm1_in.enc_steps[e % HOST_NENC] = 0; return v; }
+/* the hardware clock, the watchdog and the ADC (hal/fm1_time.h, fm1_sys.h, fm1_adc.h): a busy-wait on fm1_ticks()
+ * must end, so every read moves the clock on by a microsecond; the battery reads full */
+#define FM1_TICKS_PER_US 24u
+static uint32_t host_ticks;
+static uint32_t fm1_ticks(void) { return host_ticks += FM1_TICKS_PER_US; }
+static void fm1_wdt_feed(void) {}
+enum { FM1_ADC_BATT = 3, FM1_ADC_MASTER = 4 };
+static int32_t fm1_adc_read(uint32_t ch) { return ch == FM1_ADC_BATT ? 650 : 1023; }
 static uint64_t host_leds;                      /* bit id: LED id lit (0..13 buttons, 14..40 keys) */
 static void fm1_irq_off(void) {}                 /* (the host's audio runs between the main loop's passes) */
 static void fm1_irq_on(void) {}
@@ -324,7 +334,7 @@ static void platform_poll(void)                 /* one call = one millisecond */
             host_rel_next |= 1u << script[step].btn;
         }
         else if (script[step].enc >= 0)
-            host_enc[script[step].enc % HOST_NENC] += script[step].encn, host_enc_pos[script[step].enc % HOST_NENC] += script[step].encn;
+            fm1_in.enc_steps[script[step].enc % HOST_NENC] += script[step].encn, host_enc_pos[script[step].enc % HOST_NENC] += script[step].encn;
         else
             fm1_in.notes = script[step].keys;
         step++;

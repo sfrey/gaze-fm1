@@ -3,7 +3,7 @@
  * renders songs / live-play scenarios to 16-bit stereo WAV and reports clip / headroom stats.
  *
  *   cc -O2 -fno-builtin -DDINGHY_WASM -DAPP_VER='"audit"' -Ifirmware/hal -Ifirmware/src -Ifirmware/gen \
- *      -o build/host/gaze_audit tests/gaze_audit.c
+ *      -o build/host/gaze_audit tests/gaze_audit.c -lm      (or tests/run_audit.sh: all songs, styles, guitars)
  *   build/host/gaze_audit song 0 40 out.wav          preset song P1, 40 s
  *   build/host/gaze_audit gen  <style> <seed> 40 out.wav   generative song
  *   build/host/gaze_audit live <gtr> 20 out.wav       strums + whammy + chord pads + bypass toggles
