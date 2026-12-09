@@ -1,6 +1,7 @@
 # GAZE-1: the host tests on every push and pull request, no JieLi toolchain needed: the app (firmware/src/gaze.c)
 # on a fake FM-1 and SMK-37 (tests/run_tests.sh, which includes the FM-1 Live protocol test) and the audio audit
-# (tests/run_audit.sh: every preset song, style and guitar rendered, no clipped sample, no silence).
+# (tests/run_audit.sh: every preset and preset song with every drum kit, and every guitar, rendered; no clipped
+# sample, no peak over -1.4 dBFS, no silence).
 name: Tests
 
 on:
