@@ -1,0 +1,47 @@
+# GAZE-1: the host tests on every push and pull request, no JieLi toolchain needed: the app (firmware/src/gaze.c)
+# on a fake FM-1 and SMK-37 (tests/run_tests.sh, which includes the FM-1 Live protocol test) and the audio audit
+# (tests/run_audit.sh: every preset song, style and guitar rendered, no clipped sample, no silence).
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  host-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Install Python packages
+        run: python3 -m pip install Pillow
+
+      - name: Host tests (GAZE app on the host, MIDI, SMK-37, FM-1 Live, flash map, loader screen, installer)
+        run: sh tests/run_tests.sh
+
+      - name: FM-1 Live protocol test
+        run: |
+          cc -O1 -Wall -Werror -o build/host/test_fm1_live tests/test_fm1_live.c
+          build/host/test_fm1_live
+
+      - name: Audio audit
+        run: sh tests/run_audit.sh
+
+      - name: Upload host screens and sound
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: host-screens
+          path: |
+            build/host/*.png
+            build/host/*.wav
+          if-no-files-found: ignore
