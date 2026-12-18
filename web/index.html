@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>GAZE-1 v0.9 beta — Shoegaze Synth &amp; Generative Song Firmware for M-VAVE FM-1</title>
+  <title>GAZE-1 v0.95 beta — Shoegaze Synth &amp; Generative Song Firmware for M-VAVE FM-1</title>
   <meta name="description" content="Open-source shoegaze synthesizer, pre-fuzz reverse-bloom effects engine, and generative song creator firmware for the M-VAVE FM-1 pocket synth. Built for crimson glide walls and the full shoegaze spectrum. Play the exact C firmware live in your browser." />
   <meta name="theme-color" content="#12080c" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -29,7 +29,7 @@
         </svg>
         <span style="display:flex;flex-direction:column;">
           <span class="brand-mark">GAZE-1</span>
-          <span class="brand-sub">M-VAVE FM-1 · v0.9 beta · FM-1_960</span>
+          <span class="brand-sub">M-VAVE FM-1 · v0.95 beta · FM-1_960</span>
         </span>
       </a>
       <nav class="nav-links" aria-label="Primary">
@@ -41,7 +41,7 @@
         <button type="button" class="btn-doc" id="btn-open-cheatsheet">Cheat Sheet</button>
         <button type="button" class="chip" id="btn-install-pwa" style="display:none;padding:4px 10px;font-size:0.74rem;border-color:rgba(255,158,194,0.55);color:#ffd6e5;">Install App</button>
       </nav>
-      <a class="btn-dl" id="top-dl-btn" href="gaze-fm1.fwsc" download="gaze-fm1-0.9-beta.fwsc">Download .fwsc (598 KB)</a>
+      <a class="btn-dl" id="top-dl-btn" href="gaze-fm1.fwsc" download="gaze-fm1-0.95-beta.fwsc">Download .fwsc (598 KB)</a>
     </div>
   </header>
 
@@ -172,7 +172,7 @@
               <button type="button" class="hw-btn" data-btn="6"><span class="led"></span>EDIT</button>
               <button type="button" class="hw-btn" data-btn="7" title="Press twice for Studio Extras (Width, Solo, Feedback, Scene)"><span class="led"></span>GLO</button>
 
-              <button type="button" class="hw-btn" data-btn="8" title="Press twice for BAND (Guitar Model, Vocal Voice, Drum Kit, Scene)"><span class="led"></span>HOME</button>
+              <button type="button" class="hw-btn" data-btn="8" title="Press twice for BAND (Guitar Model, Vocal Voice, Drum Kit, Drum Level)"><span class="led"></span>HOME</button>
               <button type="button" class="hw-btn" data-btn="9"><span class="led"></span>SAVE</button>
               <button type="button" class="hw-btn" data-btn="10" title="Press repeatedly to cycle ARP / MYCH (4-Bar Chords) / PADS (Chord Pads) · In Step-Rec: Tie/Hold step"><span class="led"></span>ARP</button>
               <button type="button" class="hw-btn" data-btn="11" title="Cycle SEQ / SEQ2 / SONG / SMAP"><span class="led"></span>SEQ</button>
@@ -257,12 +257,13 @@
           <h2 class="panel-title">12 Preset Shoegaze Songs (P1–P12) · Click Any Section Below to Jump Live</h2>
           <span class="enc-sub" id="song-mode-badge">P1: HOLLOW WALL</span>
         </div>
-        <div class="form-timeline" id="form-timeline" aria-label="24-Bar Song Form Timeline">
-          <button type="button" class="form-seg active" data-jump="0" title="Jump to INTRO (Bars 1–4)"><div class="seg-fill"></div><span>INTRO · 1–4</span></button>
-          <button type="button" class="form-seg" data-jump="1" title="Jump to VERSE (Bars 5–12)"><div class="seg-fill"></div><span>VERSE · 5–12</span></button>
-          <button type="button" class="form-seg" data-jump="2" title="Jump to WALL! Chorus (Bars 13–20)"><div class="seg-fill"></div><span>WALL! · 13–20</span></button>
-          <button type="button" class="form-seg" data-jump="3" title="Jump to HAZE Bridge (Bars 21–24)"><div class="seg-fill"></div><span>HAZE · 21–24</span></button>
+        <div class="form-timeline" id="form-timeline" aria-label="Song Form Timeline">
+          <button type="button" class="form-seg active" data-jump="0" title="Jump to the INTRO"><div class="seg-fill"></div><span>INTRO</span></button>
+          <button type="button" class="form-seg" data-jump="1" title="Jump to the first VERSE"><div class="seg-fill"></div><span>VERSE</span></button>
+          <button type="button" class="form-seg" data-jump="2" title="Jump to the first WALL! chorus"><div class="seg-fill"></div><span>WALL!</span></button>
+          <button type="button" class="form-seg" data-jump="3" title="Jump to the HAZE bridge"><div class="seg-fill"></div><span>HAZE</span></button>
         </div>
+        <div class="form-readout" id="form-readout" aria-live="off">Form: SONG · 56 bars</div>
         <div class="chip-grid" id="song-chips">
           <button type="button" class="chip active" data-song="0">P1 Hollow Wall</button>
           <button type="button" class="chip" data-song="1">P2 Crimson Doze</button>
@@ -380,6 +381,33 @@
               <button type="button" class="chip" data-dkit="7" title="Booming motorik thunder wall: pounding floor &amp; rack toms, heavy 26-inch kick, deep snare &amp; diffused low-end stairwell boom chamber">Thunder Wall</button>
             </div>
           </div>
+
+          <div class="rig-section">
+            <div class="rig-subhead">
+              <span class="rig-label">Drummer · Groove (what the drums play; the kit above is how they sound)</span>
+              <span class="rig-val" id="dgrv-val">AUTO</span>
+            </div>
+            <div class="chip-grid cols-4" id="dgrv-chips">
+              <button type="button" class="chip active" data-dgrv="0" title="The style's own hand-written beat (and each kit's signature groove)">Auto</button>
+              <button type="button" class="chip" data-dgrv="1" title="Straight 8ths rock: kick on 1 and 3-and, snare on 2 and 4, crash-ride through the wall">Drive</button>
+              <button type="button" class="chip" data-dgrv="2" title="Half-time: snare on 3, slow and heavy, washes of crash in the wall">Half-Time</button>
+              <button type="button" class="chip" data-dgrv="3" title="Krautrock pulse: four-on-the-floor kick, steady 8ths, 16th tambourine in the wall">Motorik</button>
+              <button type="button" class="chip" data-dgrv="4" title="Madchester shuffle: 16th hats, ghost snares, off-beat tambourine (try it with Swing)">Baggy</button>
+              <button type="button" class="chip" data-dgrv="5" title="A 3-3-2 floor-tom pulse instead of hats: the tribal swirl">Floor Toms</button>
+              <button type="button" class="chip" data-dgrv="6" title="Blackgaze: half-time verse, blast beat under a crash-ride in the wall">Blast</button>
+              <button type="button" class="chip" data-dgrv="7" title="Slow dream-pop: cross-stick, shaker, soft ride; the wall barely lifts">Ballad</button>
+            </div>
+            <div class="rig-subhead" style="margin-top:8px;">
+              <span class="rig-label">Drummer · Fills</span>
+              <span class="rig-val" id="dfill-val">PHRASE</span>
+            </div>
+            <div class="chip-grid cols-4" id="dfill-chips">
+              <button type="button" class="chip active" data-dfill="0" title="Fill into each new part of the song: big fills into the choruses, a snare build into the last one">Phrase</button>
+              <button type="button" class="chip" data-dfill="1" title="No fills: the beat just keeps going">Off</button>
+              <button type="button" class="chip" data-dfill="2" title="Also a short fill every 4 bars">Every 4</button>
+              <button type="button" class="chip" data-dfill="3" title="A pickup every 2 bars and a fill every 4">Busy</button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -434,7 +462,7 @@
             <span class="rig-val" id="scene-badge">AUTO FORM</span>
           </div>
           <div class="chip-grid" id="scene-chips">
-            <button type="button" class="chip active" data-scene="0" title="Follow automatic 24-bar Intro -> Verse -> Wall -> Bridge form">Auto Form</button>
+            <button type="button" class="chip active" data-scene="0" title="Follow the whole song form: intro, verses, choruses, bridge, last chorus, outro">Auto Form</button>
             <button type="button" class="chip" data-scene="1" title="Hold Verse pocket &amp; picking texture">Verse</button>
             <button type="button" class="chip" data-scene="2" title="Explode into full boosted Wall of Sound">Wall!</button>
             <button type="button" class="chip" data-scene="3" title="Float in high-wash Bridge / Haze breakdown">Bridge</button>
@@ -841,7 +869,7 @@ python3 tools/fm1_install.py --info   # -> FM-1_960
 # 3. USB Rescue (always available)
 # Hold OCT- while switching on -> enters USB updater cleanly</pre>
           <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;">
-            <a class="ctl-btn primary" id="bottom-dl-btn" href="gaze-fm1.fwsc" download="gaze-fm1-0.9-beta.fwsc">Download gaze-fm1-0.9-beta.fwsc</a>
+            <a class="ctl-btn primary" id="bottom-dl-btn" href="gaze-fm1.fwsc" download="gaze-fm1-0.95-beta.fwsc">Download gaze-fm1-0.95-beta.fwsc</a>
             <a class="ctl-btn" href="#emulator">Back to Emulator</a>
           </div>
         </div>
@@ -853,7 +881,7 @@ python3 tools/fm1_install.py --info   # -> FM-1_960
         <div class="ref-card" style="text-align:left;">
           <h3 style="margin-bottom:8px;">About GAZE-1</h3>
           <p class="hero-lead" style="font-size:0.86rem;line-height:1.65;">
-            <strong>GAZE-1 v0.9 beta</strong> turns the M-VAVE FM-1 into a dual-amp stereo shoegaze synthesizer, full pedalboard, and 3-section generative song machine.
+            <strong>GAZE-1 v0.95 beta</strong> turns the M-VAVE FM-1 into a dual-amp stereo shoegaze synthesizer, full pedalboard, and whole-song generative song machine.
             Built around crimson-haze glide strumming, 6 modeled guitars, 3-mode reverse reverb, modulated cathedral hall, analog amp tremolo, 6 live chord pads, and a glide whammy bar —
             running bit-for-bit in pure integer C on hardware and right here via WebAssembly.
           </p>
@@ -876,7 +904,7 @@ python3 tools/fm1_install.py --info   # -> FM-1_960
     </section>
 
     <footer>
-      <span>GAZE-1 v0.9 beta · GPL-3.0-only · Pure-integer M-VAVE FM-1 firmware &amp; WebAssembly studio.</span>
+      <span>GAZE-1 v0.95 beta · GPL-3.0-only · Pure-integer M-VAVE FM-1 firmware &amp; WebAssembly studio.</span>
       <span style="display:flex;gap:8px;flex-wrap:wrap;">
         <button type="button" class="btn-doc" id="btn-open-manual-foot">Full User Manual</button>
         <button type="button" class="btn-doc" id="btn-open-cheatsheet-foot">Full 1-Page Cheat Sheet</button>
@@ -887,7 +915,7 @@ python3 tools/fm1_install.py --info   # -> FM-1_960
   <dialog id="manual-modal" style="max-width:860px;width:94vw;max-height:88vh;background:#160c12;color:#f6eae4;border:1px solid rgba(255,118,168,0.42);border-radius:14px;padding:0;box-shadow:0 24px 64px rgba(0,0,0,0.75);">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;border-bottom:1px solid rgba(255,255,255,0.1);position:sticky;top:0;background:#160c12;z-index:2;flex-wrap:wrap;">
       <div class="doc-modal-tabs">
-        <button type="button" class="doc-tab-btn active" id="doc-tab-manual">Full User Manual (v0.9 beta)</button>
+        <button type="button" class="doc-tab-btn active" id="doc-tab-manual">Full User Manual (v0.95 beta)</button>
         <button type="button" class="doc-tab-btn" id="doc-tab-cheatsheet">Full 1-Page Cheat Sheet</button>
       </div>
       <button type="button" class="chip" id="btn-close-manual" style="padding:4px 12px;">Close ✕</button>

@@ -56,6 +56,9 @@ typedef struct {
 } gaze_store_t;
 
 static gaze_store_t g_store;
+/* the v0.9 save loads as the first sizeof - 2 bytes: the two new patch bytes must be the store's last */
+_Static_assert(__builtin_offsetof(gaze_store_t, patch) + __builtin_offsetof(gaze_patch_t, drum_groove) + 2u == sizeof(gaze_store_t),
+               "drum_groove/drum_fill must be the last bytes of the store");
 static uint32_t g_idle_ok;
 static uint32_t g_prev_keys;
 
@@ -242,10 +245,8 @@ static void gaze_turn_knob(uint32_t k, int32_t d)
                 g_patch.drum_kit = (uint8_t)nk;
                 ui_toast(DKIT_NAMES[g_patch.drum_kit], fm1_ms);
             } else if (k == 3u) {
-                static const char *const SC_T[4] = { "SCENE: AUTO", "SCENE: VERSE", "SCENE: WALL!", "SCENE: BRIDGE" };
-                int32_t ns = ((int32_t)g_song.scene + d) & 3;
-                gaze_apply_scene((uint8_t)ns);
-                ui_toast(SC_T[ns], fm1_ms);
+                /* v0.95: drum level sits with the kit (SCENE stays on GLO 2x) */
+                g_patch.drums = clamp_u8(g_patch.drums + step, 0, 100);
             }
             break;
         case PAGE_FX_A:
@@ -358,12 +359,31 @@ static void gaze_turn_knob(uint32_t k, int32_t d)
         case PAGE_SEQ:
             if (k == 0u) { g_patch.bpm = clamp_u8((int32_t)g_patch.bpm + d, 60, 170); g_ui.dirty_mask |= 1u; }
             if (k == 1u) gaze_turn_song_knob(d);
-            if (k == 2u) g_patch.drums = clamp_u8(g_patch.drums + step, 0, 100);
+            if (k == 2u) {
+                /* v0.95: the drummer's groove */
+                int32_t ng = ((int32_t)g_patch.drum_groove + d) % (int32_t)GRV_NMODES;
+                if (ng < 0) ng += (int32_t)GRV_NMODES;
+                g_patch.drum_groove = (uint8_t)ng;
+                {
+                    char tb[20];
+                    tb[0] = 0;
+                    ui_str_cat(tb, "GROOVE: ", sizeof tb);
+                    ui_str_cat(tb, GRV_NAMES[g_patch.drum_groove], sizeof tb);
+                    ui_toast(tb, fm1_ms);
+                }
+            }
             if (k == 3u) {
-                int32_t nk = ((int32_t)g_patch.drum_kit + d) % (int32_t)DKIT_NMODES;
-                if (nk < 0) nk += (int32_t)DKIT_NMODES;
-                g_patch.drum_kit = (uint8_t)nk;
-                ui_toast(DKIT_NAMES[g_patch.drum_kit], fm1_ms);
+                /* v0.95: when the drummer fills */
+                int32_t nf = ((int32_t)g_patch.drum_fill + d) % (int32_t)FILL_NMODES;
+                if (nf < 0) nf += (int32_t)FILL_NMODES;
+                g_patch.drum_fill = (uint8_t)nf;
+                {
+                    char tb[20];
+                    tb[0] = 0;
+                    ui_str_cat(tb, "FILLS: ", sizeof tb);
+                    ui_str_cat(tb, FILL_NAMES[g_patch.drum_fill], sizeof tb);
+                    ui_toast(tb, fm1_ms);
+                }
             }
             break;
         case PAGE_SEQ_2:
@@ -507,7 +527,7 @@ static void gaze_turn_knob(uint32_t k, int32_t d)
 static void gaze_save_flash(void)
 {
     uint32_t i;
-    g_store.version = 8u;
+    g_store.version = 9u;
     g_store.preset_idx = g_ui.preset_idx;
     g_store.oct = g_ui.oct;
     g_store.midi_ch = g_ui.midi_ch;
@@ -553,7 +573,14 @@ static void gaze_app_init(void)
     g_whammy_cur = 0;
 
     /* Load saved settings from flash if valid, otherwise boot into a random preset song! */
-    if (settings_load(&g_store, sizeof g_store) == 0 && g_store.version == 8u && g_store.preset_idx < GAZE_NPRESETS) {
+    /* v0.95 appended drum_groove & drum_fill to the patch: a v0.9 save (2 bytes shorter) still loads */
+    int st_ok = (settings_load(&g_store, sizeof g_store) == 0 && g_store.version == 9u);
+    if (!st_ok && settings_load(&g_store, sizeof g_store - 2u) == 0 && g_store.version == 8u) {
+        g_store.patch.drum_groove = GRV_AUTO;
+        g_store.patch.drum_fill = FILL_PHRASE;
+        st_ok = 1;
+    }
+    if (st_ok && g_store.preset_idx < GAZE_NPRESETS) {
         g_ui.preset_idx = g_store.preset_idx;
         g_ui.oct = (g_store.oct < -2 || g_store.oct > 2) ? 0 : g_store.oct;
         g_ui.midi_ch = g_store.midi_ch > 16u ? 0u : g_store.midi_ch;
@@ -570,6 +597,8 @@ static void gaze_app_init(void)
         for (i = 0u; i < GAZE_SEQ_CHAIN_MAX; i++) g_seq_chain[i] = g_store.seq_chain[i] & 7u;
         for (i = 0u; i < 4u; i++) g_seq_sec_map[i] = g_store.seq_sec_map[i] <= 8u ? g_store.seq_sec_map[i] : 8u;
         g_patch = g_store.patch;
+        g_patch.drum_groove %= GRV_NMODES;
+        g_patch.drum_fill %= FILL_NMODES;
         song_compose(g_patch.style, g_patch.seed, g_patch.root_key);
     } else {
 #ifdef DINGHY_WASM
@@ -1189,22 +1218,33 @@ WASM_EXPORT void wasm_load_preset_song(uint32_t idx)
     else {
         g_song.bar = 0;
         g_song.step = 15;
+        g_song.bar_step_pos = 15u;
+        g_song.form_part = 0u;
+        g_song.part_bar = 255u;
+        song_enter_part();
         g_song.section = SEC_INTRO;
         g_song.samp_acc = 999999u;
     }
     g_ui.dirty_mask = 15u;
 }
+/* Jump to the first part of the song form with that section (HAZE: the bridge) */
 WASM_EXPORT void wasm_jump_section(uint32_t sec)
 {
-    static const uint8_t SEC_BAR[4] = { 0u, 4u, 12u, 20u };
-    uint32_t s = sec & 3u;
+    const gaze_form_t *f = &GAZE_FORMS[g_song.form_tpl % GAZE_NFORMS];
+    uint32_t s = sec & 3u, i, pick = 0u;
+    for (i = 0u; i < f->n; i++)
+        if (f->p[i].sec == s && (s != SEC_HAZE || (f->p[i].flags & PART_BRIDGE))) { pick = i; break; }
+    if (!g_song.playing) song_start();
     g_song.scene = 0u; /* return to AUTO progression from jumped section */
-    g_song.bar = SEC_BAR[s];
+    g_song.form_part = (uint8_t)pick;
+    g_song.part_bar = 255u;
+    song_enter_part();
+    g_song.bar = song_part_start_bar(g_song.form_part);
     g_song.step = 15u;
+    g_song.bar_step_pos = 15u;
     g_song.section = (uint8_t)s;
     g_song.cur_prog_id = (s == SEC_WALL) ? g_song.prog_wall : (s == SEC_HAZE) ? g_song.prog_bridge : g_song.prog_verse;
     g_song.samp_acc = 999999u;
-    if (!g_song.playing) g_song.playing = 1u;
     g_ui.dirty_mask |= 15u;
 }
 WASM_EXPORT void wasm_set_custom_chord(uint32_t slot, uint32_t pal_idx)
@@ -1226,9 +1266,9 @@ WASM_EXPORT void wasm_set_step(uint32_t row, uint32_t step, uint32_t val)
     switch (row) {
         case 0u: g_song.strum_a[s] = g_song.strum_b[s] = (uint8_t)(val ? 3u : 0u); break;
         case 1u: g_song.bass_mask[s]  = (uint8_t)(val ? 1u : 0u); break;
-        case 2u: g_song.drum_kick[s]  = (uint8_t)(val ? 116u : 0u); break;
-        case 3u: g_song.drum_snare[s] = (uint8_t)(val ? 114u : 0u); break;
-        case 4u: g_song.drum_hat[s]   = (uint8_t)(val ? 92u : 0u); break;
+        case 2u: g_song.drum_kick[s]  = (uint8_t)(val ? 116u : 0u); g_patch.drum_groove = GRV_AUTO; break;
+        case 3u: g_song.drum_snare[s] = (uint8_t)(val ? 114u : 0u); g_patch.drum_groove = GRV_AUTO; break;
+        case 4u: g_song.drum_hat[s]   = (uint8_t)(val ? 92u : 0u); g_patch.drum_groove = GRV_AUTO; break;
         default: break;
     }
     g_song.preset_song = 255u;
@@ -1236,6 +1276,15 @@ WASM_EXPORT void wasm_set_step(uint32_t row, uint32_t step, uint32_t val)
 WASM_EXPORT uint32_t wasm_get_step_mask(uint32_t row)
 {
     uint32_t m = 0u, s;
+    if (row >= 2u && (g_patch.drum_groove % GRV_NMODES) != GRV_AUTO) {
+        /* a chosen groove: show what the drummer plays in this section (the verse when stopped) */
+        uint8_t sec = g_song.playing ? g_song.section : SEC_VERSE, h[6];
+        for (s = 0u; s < 16u; s++) {
+            song_groove_hits(g_patch.drum_groove, (uint8_t)s, sec, g_song.playing ? g_song.part_flags : 0u, 3u, h);
+            if ((row == 2u && h[0]) || (row == 3u && h[1] > 40u) || (row == 4u && (h[2] || h[3] || h[5]))) m |= (1u << s);
+        }
+        return m;
+    }
     for (s = 0u; s < 16u; s++) {
         uint8_t v = (row == 0u) ? g_song.strum_b[s]
                   : (row == 1u) ? g_song.bass_mask[s]
@@ -1380,6 +1429,16 @@ WASM_EXPORT void wasm_set_drum_kit(uint32_t k)
     g_patch.drum_kit = (uint8_t)(k % DKIT_NMODES);
     g_ui.dirty_mask |= 7u;
 }
+WASM_EXPORT void wasm_set_drum_groove(uint32_t g)
+{
+    g_patch.drum_groove = (uint8_t)(g % GRV_NMODES);
+    g_ui.dirty_mask |= 7u;
+}
+WASM_EXPORT void wasm_set_drum_fill(uint32_t f)
+{
+    g_patch.drum_fill = (uint8_t)(f % FILL_NMODES);
+    g_ui.dirty_mask |= 7u;
+}
 WASM_EXPORT void wasm_mutate(void)
 {
     song_mutate();
@@ -1461,6 +1520,15 @@ WASM_EXPORT uint32_t wasm_get_state(uint32_t which)
         case 68u: return g_user_seq_mode;
         case 69u: return g_user_seq_pos;
         case 70u: return g_rec_step;
+        case 71u: return g_song.part_bar == 255u ? 0u : g_song.part_bar;
+        case 72u: return g_song.part_len;
+        case 73u: return g_song.form_part;
+        case 74u: return GAZE_FORMS[g_song.form_tpl % GAZE_NFORMS].n;
+        case 75u: return g_patch.drum_groove % GRV_NMODES;
+        case 76u: return g_patch.drum_fill % FILL_NMODES;
+        case 77u: return g_song.form_tpl % GAZE_NFORMS;
+        case 78u: return song_form_bars();
+        case 79u: return g_song.part_flags;
         default: return 0u;
     }
 }

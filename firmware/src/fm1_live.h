@@ -10,7 +10,7 @@
 #include <stdint.h>
 #include "gaze_words_url.h"
 
-#define FM1_LIVE_FW_STR "GAZE-1 0.9"
+#define FM1_LIVE_FW_STR "GAZE-1 0.95"
 
 #if !defined(DINGHY_WASM) && !defined(DINGHY_HOST)
 
