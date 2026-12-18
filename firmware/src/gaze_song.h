@@ -1,9 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* GAZE-1 Generative Shoegaze Song Creator, 4-Bar Phrase Composer & Preset Song Player.
  * Features:
- *   - 4-bar (64-step) Verse A + 4-bar (64-step) Wall/Chorus B melodic phrasing
- *   - Real 24-bar musical arrangement arc (INTRO filter swell -> VERSE -> WALL climax -> HAZE breakdown)
- *   - Bar-4 turnaround drum fills, crash downbeats & passing-note bass walks
+ *   - 8-bar Verse A + 8-bar Wall/Chorus B melodies built like songs: a 2-bar motif, its answer,
+ *     the motif again and a cadence; stepwise passing tones between chord tones (v0.95)
+ *   - Whole-song forms (v0.95): intro, verse, chorus, verse, chorus, bridge, a bigger last chorus,
+ *     outro (four templates, 48..64 bars), chords locked to the 4- and 8-bar phrases
+ *   - A drummer (v0.95): 8 grooves, fills into each new part, snare builds into the last chorus,
+ *     crash-riding walls; passing-note bass walks
  *   - 8 Handcrafted Preset Songs (P1..P8) + 99 rich Generative Songs (#01..#99)
  *   - 6 Tessera-inspired generators (GAZE, EUCLID, MARKOV, TURING, DRIFT, ANSWER) + EVOLVE & DEVELOP
  * Pure integer arithmetic — zero float, zero 64-bit division. */
@@ -39,9 +42,13 @@ static const char *const GEN_NAMES[GEN_NMODES] = {
  *   -1   = rest (release lead)
  *   0..3 = trigger chord tone index (0=root, 1=5th, 2=7th/9th, 3=top extension)
  *   4..7 = trigger chord tone index (0..3) +12 semitones (soaring octave lift!)
- *   10   = hold/tie previous note */
+ *   10   = hold/tie previous note
+ *   11   = passing tone a step above the previous sung note (v0.95)
+ *   12   = passing tone a step below the previous sung note (v0.95) */
 #define LEAD_REST (-1)
 #define LEAD_HOLD 10
+#define LEAD_STEP_UP 11
+#define LEAD_STEP_DN 12
 
 /* Harmonic form & repetition pacing variety (not all the time — mixed across songs!) */
 enum {
@@ -101,10 +108,93 @@ typedef struct {
     uint8_t  bar_steps;             /* active bar length: 16 (4/4), 12 (3/4), 14 (7/8), or 20 (5/4) */
     uint8_t  bar_step_pos;          /* 0..bar_steps-1 raw step position in current bar */
     uint8_t  pick_var;              /* 0..3 temporary per-bar playing-style variation, 255 = home pick_mode */
-    uint8_t  chord_hold_cnt;        /* consecutive bars held on current chord (caps random stretch cleanly) */
+    uint8_t  chord_hold_cnt;        /* consecutive bars held on current chord */
+
+    /* v0.95 whole-song form */
+    uint8_t  form_tpl;              /* 0..GAZE_NFORMS-1: which song form template */
+    uint8_t  form_part;             /* index of the current part in the template */
+    uint8_t  part_bar;              /* bar within the current part (255 = before the first bar) */
+    uint8_t  part_len;              /* bars in the current part */
+    uint8_t  part_flags;            /* PART_* of the current part */
+    uint8_t  next_sec;              /* section of the next part (255 = the song loops) */
+    uint8_t  fill_kind;             /* this bar's drum fill: FK_* */
+    uint8_t  sec_prog;              /* 0..3: how far through the current part */
+    uint8_t  fill_var;              /* which fill of each kind (0..3) */
 } gaze_song_t;
 
 static gaze_song_t g_song;
+
+/* ---- v0.95 Song forms ----
+ * A part is a section (INTRO / VERSE / WALL / HAZE) for a number of bars; a HAZE part is either the
+ * bridge (the 3rd progression) or the outro (the verse chords again, thinning out). */
+#define PART_SECOND 1u              /* the second verse / chorus */
+#define PART_FINAL  2u              /* the last chorus: biggest wall, a snare build into it */
+#define PART_BRIDGE 4u              /* the middle-eight breakdown */
+#define PART_OUTRO  8u              /* the song's tail */
+typedef struct { uint8_t sec, bars, flags; } gaze_part_t;
+#define GAZE_FORM_MAXP 8u
+typedef struct { const char *name; uint8_t n; gaze_part_t p[GAZE_FORM_MAXP]; } gaze_form_t;
+#define GAZE_NFORMS 4u
+static const gaze_form_t GAZE_FORMS[GAZE_NFORMS] = {
+    /* SONG (56 bars): the classic verse/chorus record */
+    {"SONG", 8, {{SEC_INTRO, 4, 0}, {SEC_VERSE, 8, 0}, {SEC_WALL, 8, 0}, {SEC_VERSE, 8, PART_SECOND},
+                 {SEC_WALL, 8, PART_SECOND}, {SEC_HAZE, 8, PART_BRIDGE}, {SEC_WALL, 8, PART_FINAL}, {SEC_HAZE, 4, PART_OUTRO}}},
+    /* SLOW BUILD (64 bars): long intro, two verses before the first wall, a doubled last wall */
+    {"SLOW BUILD", 7, {{SEC_INTRO, 8, 0}, {SEC_VERSE, 8, 0}, {SEC_VERSE, 8, PART_SECOND}, {SEC_WALL, 8, 0},
+                       {SEC_HAZE, 8, PART_BRIDGE}, {SEC_WALL, 16, PART_FINAL}, {SEC_HAZE, 8, PART_OUTRO}}},
+    /* TWO PEAKS (64 bars): short bridge, then the second chorus runs straight into a 16-bar finale */
+    {"TWO PEAKS", 8, {{SEC_INTRO, 4, 0}, {SEC_VERSE, 8, 0}, {SEC_WALL, 8, 0}, {SEC_HAZE, 4, PART_BRIDGE},
+                      {SEC_VERSE, 8, PART_SECOND}, {SEC_WALL, 8, PART_SECOND}, {SEC_WALL, 16, PART_FINAL}, {SEC_HAZE, 8, PART_OUTRO}}},
+    /* DRONE (48 bars): one long swell for the ambient styles */
+    {"DRONE", 6, {{SEC_INTRO, 8, 0}, {SEC_VERSE, 8, 0}, {SEC_WALL, 8, 0}, {SEC_HAZE, 8, PART_BRIDGE},
+                  {SEC_WALL, 8, PART_FINAL}, {SEC_HAZE, 8, PART_OUTRO}}}
+};
+
+/* Drum fill kinds (chosen on each bar's downbeat) */
+enum { FK_NONE = 0, FK_PICKUP, FK_SMALL, FK_BIG, FK_BUILD, FK_STOP };
+
+static inline const gaze_part_t *song_cur_part(void)
+{
+    const gaze_form_t *f = &GAZE_FORMS[g_song.form_tpl % GAZE_NFORMS];
+    return &f->p[g_song.form_part % f->n];
+}
+
+/* Load the bookkeeping for the current part (length, flags, what comes next) */
+static void song_enter_part(void)
+{
+    const gaze_form_t *f = &GAZE_FORMS[g_song.form_tpl % GAZE_NFORMS];
+    const gaze_part_t *pt;
+    if (g_song.form_part >= f->n) g_song.form_part = 0u;
+    pt = &f->p[g_song.form_part];
+    g_song.part_len = pt->bars ? pt->bars : 4u;
+    g_song.part_flags = pt->flags;
+    g_song.next_sec = (g_song.form_part + 1u < f->n) ? f->p[g_song.form_part + 1u].sec : 255u;
+}
+
+/* Bars before part p of the current form (for the absolute bar counter) */
+static uint8_t song_part_start_bar(uint8_t p)
+{
+    const gaze_form_t *f = &GAZE_FORMS[g_song.form_tpl % GAZE_NFORMS];
+    uint32_t i, b = 0u;
+    for (i = 0u; i < p && i < f->n; i++) b += f->p[i].bars;
+    return (uint8_t)b;
+}
+
+static uint8_t song_form_bars(void)
+{
+    return song_part_start_bar(GAZE_FORM_MAXP);
+}
+
+/* Pick a song form to suit the style and the harmonic pacing */
+static uint8_t song_pick_form(uint8_t style, uint8_t form_style, uint32_t r)
+{
+    if (style == STYLE_AMBIENT) return 3u;
+    if (form_style == FORM_HYPNOTIC) return (r & 3u) ? 1u : 3u;
+    if (form_style == FORM_REPRISE) return 2u;
+    if (style == STYLE_BLACKGAZE || style == STYLE_NOWHERE) return (r & 1u) ? 2u : 0u;
+    return (r % 5u == 0u) ? 1u : 0u;
+}
+
 static uint32_t g_voice_age = 1u;
 static uint8_t  g_custom_prog[4] = {0u, 3u, 4u, 7u}; /* Default: bright Major Iadd9 -> IVmaj7 -> Vsus4 -> Imaj9 */
 static uint8_t  g_custom_prog_on = 0u;
@@ -380,71 +470,162 @@ static void format_chord_name(char dst[10], uint32_t root_pc, const char *tag)
     dst[i] = 0;
 }
 
-/* Compose a singing, breathing 4-bar melodic phrase (Sung Verse vs. Soaring Chorus/Wall) */
+/* ---- v0.95 Melody writer ----
+ * A cell is an 8th note; one row of dst is 2 bars (16 eighths); 4 rows are an 8-bar section.
+ * Written the way songs are: a 2-bar motif (row 0), its answer (row 1: same rhythm, the line moved),
+ * the motif again (row 2), and a cadence (row 3: one or two long notes and a breath).
+ * Strong / long notes sit on chord tones; short notes between them are passing tones a step from
+ * the last note (LEAD_STEP_UP / LEAD_STEP_DN), so the line moves like a voice instead of jumping
+ * around the chord. Shoegaze vocals stay narrow and hold long "ooh"s: the rhythms below are sparse. */
+typedef struct { uint8_t n; uint8_t on[5]; uint8_t len[5]; } gaze_mrhy_t;
+static const gaze_mrhy_t VERSE_RHY[8] = {
+    {3, {0, 4, 6},     {4, 2, 6}},
+    {3, {1, 4, 8},     {3, 3, 6}},
+    {3, {0, 2, 4},     {2, 2, 8}},
+    {4, {2, 4, 6, 8},  {2, 2, 2, 6}},
+    {3, {0, 8, 10},    {6, 2, 4}},
+    {4, {3, 4, 8, 10}, {1, 4, 2, 4}},
+    {4, {0, 2, 3, 4},  {2, 1, 1, 8}},
+    {3, {2, 6, 8},     {3, 2, 6}}
+};
+static const gaze_mrhy_t WALL_RHY[6] = {
+    {2, {0, 8},     {8, 6}},
+    {1, {0},        {13}},
+    {2, {0, 4},     {4, 10}},
+    {2, {2, 8},     {6, 7}},
+    {3, {0, 6, 8},  {6, 2, 6}},
+    {2, {0, 10},    {10, 4}}
+};
+
+/* One 2-bar row from a rhythm and a list of tones (tones[k] < 0 means "a passing step") */
+static void mel_write_row(int8_t row[16], const gaze_mrhy_t *rh, const int8_t *tones, uint8_t max_end)
+{
+    uint32_t k, s;
+    for (s = 0u; s < 16u; s++) row[s] = LEAD_REST;
+    for (k = 0u; k < rh->n; k++) {
+        uint32_t on = rh->on[k], len = rh->len[k];
+        if (on >= max_end) break;
+        if (on + len > max_end) len = max_end - on;
+        row[on] = tones[k];
+        for (s = on + 1u; s < on + len && s < 16u; s++) row[s] = LEAD_HOLD;
+    }
+}
+
+/* Compose a singing, breathing 8-bar melodic phrase (Sung Verse vs. Soaring Chorus/Wall) */
 static void compose_4bar_melody(int8_t dst[4][16], uint8_t style, uint8_t gen_mode, int is_wall)
 {
-    uint32_t b, s;
-    int8_t prev_tone = (int8_t)(song_rand() % 3u);
-    uint32_t arch = (song_rand() + (is_wall ? 2u : 0u)) & 3u;
+    gaze_mrhy_t rh;
+    int8_t tones[5] = {0, 0, 0, 0, 0}, ans[5] = {0, 0, 0, 0, 0};
+    uint32_t k, b, s, r = song_rand();
+    uint8_t lo_t = is_wall ? 1u : 0u;                 /* the wall sings higher in the chord */
 
-    for (b = 0u; b < 4u; b++) {
-        uint8_t hold_left = 0u;
-        for (s = 0u; s < 16u; s++) {
-            dst[b][s] = LEAD_REST;
-            if (hold_left) {
-                dst[b][s] = LEAD_HOLD;
-                hold_left--;
-                continue;
-            }
-            /* Natural sung breathing rests: end of Bar 2, end of Bar 4, and start of Verse Bar 3 */
-            if (b == 1u && s >= 12u) continue;
-            if (b == 3u && s >= 10u) continue;
-            if (!is_wall && b == 2u && s < 2u) continue;
+    /* the motif's rhythm */
+    if (gen_mode == GEN_DRIFT || style == STYLE_AMBIENT)
+        rh = WALL_RHY[r % 6u];                        /* long held tones only */
+    else if (is_wall)
+        rh = WALL_RHY[r % 6u];
+    else
+        rh = VERSE_RHY[r % 8u];
+    if (gen_mode == GEN_EUCLID && !is_wall) {
+        /* Euclidean onsets: 3 or 4 notes spread evenly over 2 bars */
+        uint32_t hits = 3u + ((r >> 4) & 1u), acc = 0u;
+        rh.n = 0u;
+        for (s = 0u; s < 12u && rh.n < 5u; s++) {
+            acc += hits;
+            if (acc >= 12u) { acc -= 12u; rh.on[rh.n++] = (uint8_t)s; }
+        }
+        for (k = 0u; k < rh.n; k++)
+            rh.len[k] = (uint8_t)(((k + 1u < rh.n) ? rh.on[k + 1u] : 14u) - rh.on[k]);
+    } else if (gen_mode == GEN_TURING) {
+        /* the shift register picks the onsets (even eighths), 2..4 of them */
+        rh.n = 0u;
+        for (s = 0u; s < 12u && rh.n < 4u; s += 2u)
+            if ((g_song.turing_reg >> s) & 1u) rh.on[rh.n++] = (uint8_t)s;
+        if (rh.n < 2u) { rh.n = 2u; rh.on[0] = 0u; rh.on[1] = 8u; }
+        for (k = 0u; k < rh.n; k++)
+            rh.len[k] = (uint8_t)(((k + 1u < rh.n) ? rh.on[k + 1u] : 14u) - rh.on[k]);
+    }
 
-            uint32_t r = song_rand();
-            int trig = 0;
-            if (gen_mode == GEN_ANSWER) {
-                if ((s == 8u || s == 10u || s == 12u) && (r % 10u) < 7u) trig = 1;
-            } else if (gen_mode == GEN_TURING) {
-                if (((g_song.turing_reg >> ((s + b * 3u) & 15u)) & 1u) && (s & 1u) == 0u) trig = 1;
-            } else if (gen_mode == GEN_DRIFT) {
-                if ((s == 0u || s == 8u) && (b != 3u || s == 0u)) trig = 1;
-            } else if (style == STYLE_BLACKGAZE && is_wall) {
-                if ((s % 4u == 0u) && (r % 10u) < 8u) trig = 1;
-            } else if (is_wall) {
-                /* Chorus / Wall: long soaring sustained vocal hooks ("oooh -> aaah") */
-                if (s == 0u || (s == 8u && b != 3u) || (s == 6u && (arch & 1u) && b == 2u)) trig = 1;
+    /* the motif's tones: long notes on chord tones moving by one chord tone at a time, short notes
+     * passing steps toward the next long note */
+    {
+        int8_t cur = (int8_t)(lo_t + (r >> 8) % 2u);
+        int8_t prev_long = cur;
+        for (k = 0u; k < rh.n; k++) {
+            uint32_t rk = song_rand();
+            uint32_t next_on = (k + 1u < rh.n) ? rh.on[k + 1u] : 16u;
+            int is_short = (rh.len[k] <= 2u) && (k + 1u < rh.n) && (next_on - rh.on[k] <= 2u);
+            if (k > 0u && is_short && (rk & 3u) != 0u) {
+                tones[k] = (rk & 4u) ? LEAD_STEP_UP : LEAD_STEP_DN;
             } else {
-                /* Verse: intimate, conversational shoegaze vocal phrasing */
-                switch (arch) {
-                    case 0: if (s == 0u || s == 4u || (s == 8u && b != 1u)) trig = 1; break;
-                    case 1: if (s == 2u || s == 6u || (s == 10u && b != 1u && b != 3u)) trig = 1; break;
-                    case 2:
-                        if ((b & 1u) == 0u) { if (s == 0u || s == 6u) trig = 1; }
-                        else                { if (s == 2u || s == 8u) trig = 1; }
-                        break;
-                    default: if (s == 0u || s == 5u || (s == 9u && b != 1u && b != 3u)) trig = 1; break;
+                if (k > 0u) {
+                    int8_t mv = (rk & 1u) ? 1 : -1;
+                    if ((rk & 6u) == 0u) mv = 0;      /* sometimes the same note again: a chant */
+                    cur = (int8_t)(prev_long + mv);
+                    if (cur < (int8_t)lo_t) cur = (int8_t)(lo_t + 1u);
+                    if (cur > 3) cur = 2;
                 }
+                tones[k] = cur;
+                prev_long = cur;
             }
+        }
+        if (tones[0] < 0) tones[0] = (int8_t)lo_t;
+    }
+    /* the answer: same rhythm, the line a chord tone higher at the start and resolving down */
+    for (k = 0u; k < rh.n; k++) {
+        ans[k] = tones[k];
+        if (tones[k] >= 0) {
+            int8_t t = (int8_t)(tones[k] + ((k == 0u) ? 1 : 0));
+            if (k + 1u == rh.n) t = (int8_t)(tones[k] > 0 ? tones[k] - 1 : 1);
+            if (t > 3) t = 3;
+            ans[k] = t;
+        }
+    }
 
-            if (trig) {
-                int8_t tone;
-                if (is_wall) {
-                    /* Soaring chorus extensions (upper chord tones 2..3 + octave lift on peak bars) */
-                    tone = (b == 3u) ? (int8_t)(1 + (r & 1u)) : (int8_t)(2 + (r & 1u));
-                    if (b == 2u || (b == 0u && s == 0u)) tone = (int8_t)(tone + 4);
-                    hold_left = (uint8_t)(5u + (r & 3u)); /* 5..8 steps sustained bloom */
-                } else {
-                    /* Intimate stepwise verse contour across chord tones 0..2 */
-                    int8_t step_dir = (r & 1u) ? 1 : -1;
-                    prev_tone = (int8_t)(prev_tone + step_dir);
-                    if (prev_tone < 0) prev_tone = 1;
-                    if (prev_tone > 2) prev_tone = 1;
-                    tone = (b == 3u && s == 0u) ? 1 : prev_tone;
-                    hold_left = (gen_mode == GEN_DRIFT) ? 5u : (uint8_t)(3u + (r % 3u)); /* 3..5 steps */
-                }
-                dst[b][s] = tone;
+    /* rows: motif, answer, motif (or a variation), cadence */
+    mel_write_row(dst[0], &rh, tones, 15u);
+    if (gen_mode == GEN_ANSWER && !is_wall) {
+        /* call and space: the band answers the voice */
+        for (s = 0u; s < 16u; s++) dst[1][s] = LEAD_REST;
+    } else {
+        mel_write_row(dst[1], &rh, ans, 14u);
+    }
+    if (gen_mode == GEN_MARKOV) {
+        /* the third phrase wanders: each long tone moves by a chord tone */
+        int8_t var[5];
+        for (k = 0u; k < rh.n; k++) {
+            uint32_t rk = song_rand();
+            var[k] = tones[k];
+            if (tones[k] >= 0) {
+                int8_t t = (int8_t)(tones[k] + ((rk & 1u) ? 1 : -1));
+                if (t < 0) t = 1;
+                if (t > 3) t = 2;
+                var[k] = t;
             }
+        }
+        mel_write_row(dst[2], &rh, var, 15u);
+    } else {
+        mel_write_row(dst[2], &rh, tones, 15u);
+    }
+    /* the walls lift the third phrase (an octave on the High register) */
+    if (is_wall)
+        for (s = 0u; s < 16u; s++)
+            if (dst[2][s] >= 0 && dst[2][s] < 4) dst[2][s] = (int8_t)(dst[2][s] + 4);
+    /* cadence: lead into a long home note (root in the wall, the 5th at a verse's end: it stays open) */
+    for (s = 0u; s < 16u; s++) dst[3][s] = LEAD_REST;
+    b = song_rand();
+    {
+        int8_t home = is_wall ? 0 : 1;
+        if (b & 1u) {
+            /* two notes: a step into the home note */
+            dst[3][0] = (int8_t)(home + 1);
+            dst[3][1] = LEAD_HOLD; dst[3][2] = LEAD_HOLD;
+            dst[3][3] = (b & 2u) ? LEAD_STEP_DN : LEAD_HOLD;
+            dst[3][4] = home;
+            for (s = 5u; s < 11u; s++) dst[3][s] = LEAD_HOLD;
+        } else {
+            dst[3][0] = home;
+            for (s = 1u; s < 10u; s++) dst[3][s] = LEAD_HOLD;
         }
     }
 }
@@ -502,6 +683,7 @@ static void song_compose(uint8_t style, uint8_t seed, uint8_t root_key)
             g_song.form_style = (fr < 8u) ? FORM_CLASSIC : (fr < 13u) ? FORM_HYPNOTIC : (fr < 17u) ? FORM_REPRISE : FORM_TWO_CHORD;
         }
     }
+    g_song.form_tpl = song_pick_form(style, g_song.form_style, song_rand());
     if (g_song.form_style == FORM_HYPNOTIC)
         g_song.chord_bars = 2u;
     else if (g_song.form_style == FORM_TWO_CHORD)
@@ -672,6 +854,7 @@ static void song_apply_preset_song(uint8_t idx)
         g_song.breath_mode = PS_BREATH[idx % 12u];
         g_song.prev_chord_idx = 255u;
         if (g_song.form_style == FORM_HYPNOTIC) g_song.chord_bars = 2u;
+        g_song.form_tpl = song_pick_form(GAZE_PRESETS[ps->preset_idx % GAZE_NPRESETS].style, g_song.form_style, idx * 7u + 3u);
     }
     g_song.cur_prog_id = ps->prog_verse;
     g_song.cycle = 0u;
@@ -775,6 +958,7 @@ static void song_evolve_cycle(void)
     g_song.form_style  = (uint8_t)((g_song.form_style + 1u + ((r >> 2) & 1u)) & 3u);
     g_song.breath_mode = (uint8_t)((g_song.breath_mode + 1u) % 3u);
     g_song.chord_bars  = (g_song.form_style == FORM_HYPNOTIC || ((r >> 6) & 3u) == 0u) ? 2u : 1u;
+    g_song.form_tpl    = song_pick_form(g_patch.style, g_song.form_style, r >> 9);
 
     /* 3) Compose fresh counter-lead melodies for BOTH Verse A and Wall B (unless user recorded lead) */
     if (!has_user_lead) {
@@ -808,6 +992,11 @@ static void song_start(void)
     g_song.bpm_drift = 0;
     g_song.pick_var = 255u;
     g_song.chord_hold_cnt = 0u;
+    g_song.form_part = 0u;
+    g_song.part_bar = 255u;   /* the first downbeat lands on bar 0 of the intro */
+    g_song.fill_kind = FK_NONE;
+    g_song.sec_prog = 0u;
+    song_enter_part();
     g_rand_fuzz_off = 0;
     g_rand_cab_off = 0;
     g_rand_trem_dp_off = 0;
@@ -883,6 +1072,21 @@ static void song_mutate(void)
     if (g_patch.lead < 78u) g_patch.lead = 78u;
     if (g_patch.chorus < 64u) g_patch.chorus = 64u;
     g_patch.drum_kit = (uint8_t)((r >> 12) % DKIT_NMODES);
+    /* A drummer who suits the style (AUTO keeps the style's own beat) */
+    {
+        static const uint8_t STYLE_GRV[8][4] = {
+            {GRV_AUTO,    GRV_DRIVE,   GRV_HALF,    GRV_BAGGY},   /* LOVELORN */
+            {GRV_BAGGY,   GRV_BAGGY,   GRV_AUTO,    GRV_MOTORIK}, /* SWOON-DUB */
+            {GRV_HALF,    GRV_BALLAD,  GRV_AUTO,    GRV_TOMS},    /* SOULHAZE */
+            {GRV_DRIVE,   GRV_MOTORIK, GRV_AUTO,    GRV_DRIVE},   /* ELSEWHERE */
+            {GRV_HALF,    GRV_BALLAD,  GRV_TOMS,    GRV_AUTO},    /* SOMEWHEN */
+            {GRV_BLAST,   GRV_BLAST,   GRV_DRIVE,   GRV_AUTO},    /* BLACKGAZE */
+            {GRV_BALLAD,  GRV_AUTO,    GRV_TOMS,    GRV_HALF},    /* AMBIENT */
+            {GRV_DRIVE,   GRV_MOTORIK, GRV_HALF,    GRV_AUTO}     /* NEOGAZE */
+        };
+        g_patch.drum_groove = STYLE_GRV[next_style & 7u][(r >> 20) & 3u];
+        g_patch.drum_fill = ((r >> 22) & 7u) == 0u ? FILL_FOUR : FILL_PHRASE;
+    }
     g_song.gen_mode = (uint8_t)((g_song.gen_mode + 1u + ((r >> 16) % (GEN_NMODES - 1u))) % GEN_NMODES);
     song_compose(g_patch.style, g_patch.seed, g_patch.root_key);
 }
@@ -999,6 +1203,251 @@ static int32_t song_drift_walk(int32_t cur, uint32_t r, int32_t step_sz, int32_t
     return cur;
 }
 
+/* v0.95: a passing tone a whole or half step from prev in dir that does not rub a semitone against the
+ * chord (or a chord tone itself); if both steps rub, the nearest chord tone that way */
+static uint32_t song_passing_tone(uint32_t prev, int32_t dir, const gaze_chord_t *ch, uint32_t r_pc)
+{
+    uint32_t pcs = 0u, k, step;
+    for (k = 0u; k < 4u; k++) pcs |= 1u << ((r_pc + (uint32_t)ch->iv[k]) % 12u);
+    for (step = 2u; step >= 1u; step--) {
+        uint32_t cand = (uint32_t)((int32_t)prev + dir * (int32_t)step), pc = cand % 12u;
+        if (pcs & (1u << pc)) return cand;
+        if (!(pcs & ((1u << ((pc + 1u) % 12u)) | (1u << ((pc + 11u) % 12u))))) return cand;
+    }
+    for (step = 1u; step <= 5u; step++) {
+        uint32_t cand = (uint32_t)((int32_t)prev + dir * (int32_t)step);
+        if (pcs & (1u << (cand % 12u))) return cand;
+    }
+    return prev;
+}
+
+/* v0.95: choose this bar's drum fill from where we are in the song form and the FILLS setting */
+static uint8_t song_pick_fill(uint32_t r)
+{
+    uint8_t fm = g_patch.drum_fill % FILL_NMODES;
+    uint8_t last = (uint8_t)(g_song.part_bar + 1u) == g_song.part_len;
+    uint8_t sec = g_song.section, nxt = g_song.next_sec;
+    if (fm == FILL_OFF) return FK_NONE;
+    if (g_song.scene != 0u) {
+        /* a scene held live loops one section: fill at the end of every 8 bars (and every 4 on EVERY 4 / BUSY) */
+        if ((g_song.part_bar & 7u) == 7u) return FK_BIG;
+        if (fm != FILL_PHRASE && (g_song.part_bar & 3u) == 3u) return FK_SMALL;
+        return (fm == FILL_BUSY && (g_song.part_bar & 1u)) ? FK_PICKUP : FK_NONE;
+    }
+    if (last && nxt != 255u) {
+        const gaze_form_t *f = &GAZE_FORMS[g_song.form_tpl % GAZE_NFORMS];
+        uint8_t nflags = f->p[(g_song.form_part + 1u) % f->n].flags;
+        if (nxt == SEC_WALL && sec != SEC_WALL) {
+            /* into a wall: a snare build into the last chorus (or out of the bridge), else a big fill;
+             * now and then the whole band stops dead for a beat instead */
+            if ((nflags & PART_FINAL) || (g_song.part_flags & PART_BRIDGE)) return FK_BUILD;
+            return ((r & 7u) == 0u) ? FK_STOP : FK_BIG;
+        }
+        if (nxt == SEC_WALL) return FK_SMALL;              /* wall into a bigger wall */
+        if (sec == SEC_WALL) return FK_BIG;                /* out of a wall */
+        return FK_SMALL;
+    }
+    if (g_song.part_flags & PART_OUTRO) return FK_NONE;
+    /* halfway through a 16-bar wall: mark the phrase */
+    if (g_song.part_len >= 16u && g_song.part_bar == 7u) return FK_SMALL;
+    if (fm == FILL_FOUR && (g_song.part_bar & 3u) == 3u && sec != SEC_INTRO) return FK_SMALL;
+    if (fm == FILL_BUSY) {
+        if ((g_song.part_bar & 3u) == 3u) return FK_SMALL;
+        if (g_song.part_bar & 1u) return FK_PICKUP;
+    }
+    return FK_NONE;
+}
+
+/* ---- v0.95 Drummer: 7 grooves beyond AUTO ----
+ * Each groove has a verse and a wall bar (bit s = step s): kick, snare, ghost snare, hats, floor tom,
+ * tambourine; ride = 1 plays the hats as a crash-ride on the wall (the shoegaze chorus wash). */
+typedef struct { uint16_t k, s, g, h, t, tb; uint8_t ride; } gaze_grv_bar_t;
+static const gaze_grv_bar_t GRV_BARS[GRV_NMODES][2] = {
+    /* AUTO (unused: the style's own beat) */
+    {{0x0101, 0x1010, 0, 0x5555, 0, 0, 0}, {0x0101, 0x1010, 0, 0x1111, 0, 0, 1}},
+    /* DRIVE: kick 1, 3, 3-and; snare 2 & 4; 8th hats, ghosts on 2-and/4-and -> wall: kick on 2-and too, crash-ride, tamb on the backbeat */
+    {{0x0501, 0x1010, 0x8080, 0x5555, 0, 0, 0},      {0x0541, 0x1010, 0, 0x1111, 0, 0x1010, 1}},
+    /* HALF-TIME: snare on 3 -> wall: a push on 2-and, crash-ride, off-beat tambourine */
+    {{0x0401, 0x0100, 0x4000, 0x1111, 0, 0, 0},      {0x0441, 0x0100, 0, 0x1111, 0, 0x4444, 1}},
+    /* MOTORIK: four on the floor, 8th hats leaning on the off-beats -> wall: 16th tambourine */
+    {{0x1111, 0x1010, 0, 0x5555, 0, 0, 0},           {0x1111, 0x1010, 0, 0x5555, 0, 0xFFFF, 0}},
+    /* BAGGY: the shuffle: kick 1, 2-e-and... ghosts, 16th hats, off-beat tambourine */
+    {{0x0481, 0x1010, 0x8204, 0xFFFF, 0, 0x4444, 0}, {0x0481, 0x1010, 0x8200, 0xFFFF, 0, 0x4444, 0}},
+    /* FLOOR TOMS: a 3-3-2 floor-tom pulse, no hats -> wall: snare on 4, crash-ride, quarter tambourine */
+    {{0x0101, 0, 0, 0, 0x4949, 0, 0},                {0x4141, 0x1000, 0, 0x1111, 0x4949, 0x1111, 1}},
+    /* BLAST: half-time verse on the hats -> wall: kick and snare alternating 16ths under a crash-ride */
+    {{0x0401, 0x0100, 0, 0x1111, 0, 0, 0},           {0x5555, 0xAAAA, 0, 0x1111, 0, 0, 1}},
+    /* BALLAD: cross-stick on 3, shaker 8ths -> wall: soft backbeat, ride, shaker */
+    {{0x0401, 0x0100, 0, 0, 0, 0x5555, 0},           {0x0441, 0x1010, 0, 0x1111, 0, 0x5555, 1}}
+};
+
+/* The groove's hits on step st (deterministic: the beat grid shows it too).
+ * out: 0 kick, 1 snare, 2 hat (128+ = crash), 3 tom, 4 tom pitch, 5 tambourine */
+static void song_groove_hits(uint8_t grv, uint8_t st, uint8_t sec, uint8_t pflags, uint8_t sprog, uint8_t out[6])
+{
+    uint32_t b = 1u << (st & 15u), k;
+    const gaze_grv_bar_t *gb;
+    int wall = (sec == SEC_WALL);
+    for (k = 0u; k < 6u; k++) out[k] = 0u;
+    grv %= GRV_NMODES;
+    if (sec == SEC_HAZE) {
+        if (pflags & PART_OUTRO) {
+            /* outro: a heartbeat on 1 under the wash */
+            if (st == 0u) out[0] = 84u;
+            if (grv == GRV_TOMS && st == 8u) { out[3] = 70u; out[4] = 0u; }
+            return;
+        }
+        /* bridge: everything half-time and quiet: kick on 1, snare on 3, the hats (or toms, or shaker) on quarters */
+        if (st == 0u) out[0] = 92u;
+        if (st == 10u && grv != GRV_BALLAD) out[0] = 70u;
+        if (st == 8u) out[1] = (grv == GRV_BALLAD) ? 52u : 78u;
+        if ((st & 3u) == 0u) {
+            if (grv == GRV_TOMS) { out[3] = 72u; out[4] = 0u; }
+            else if (grv == GRV_BALLAD) out[5] = 50u;
+            else out[2] = 60u;
+        }
+        return;
+    }
+    if (sec == SEC_INTRO && sprog < 2u) {
+        /* the drummer comes in on the cymbals (or toms, or shaker) before the beat */
+        if ((st & 3u) == 0u) {
+            if (grv == GRV_TOMS) { out[3] = (uint8_t)(60u + sprog * 10u); out[4] = 0u; }
+            else if (grv == GRV_BALLAD || grv == GRV_BAGGY) out[5] = (uint8_t)(44u + sprog * 8u);
+            else out[2] = (uint8_t)(54u + sprog * 8u);
+        }
+        return;
+    }
+    gb = &GRV_BARS[grv][wall ? 1 : 0];
+    if (gb->k & b) out[0] = (st == 0u) ? 118u : (st == 8u) ? 108u : (grv == GRV_BLAST && wall) ? 98u : 96u;
+    if (gb->s & b) out[1] = (grv == GRV_BALLAD && !wall) ? 56u : (grv == GRV_BALLAD) ? 92u
+                          : (grv == GRV_BLAST && wall) ? 90u : 114u;
+    else if (gb->g & b) out[1] = 38u;
+    if (gb->h & b) {
+        if (gb->ride) {
+            out[2] = (uint8_t)(128u + ((st == 0u) ? 70u : 40u));      /* crash-ride */
+        } else if (grv == GRV_MOTORIK) {
+            out[2] = ((st & 3u) == 2u) ? 92u : 66u;                     /* off-beat lean */
+            if (wall) out[2] = (uint8_t)(out[2] + 10u);
+        } else {
+            out[2] = ((st & 3u) == 0u) ? 86u : (st & 1u) ? 50u : 70u;
+        }
+    }
+    if (gb->t & b) {
+        out[3] = (st == 0u || st == 8u) ? 96u : 82u;
+        out[4] = (wall && (st == 14u || st == 6u)) ? 1u : 0u;
+        if (wall) out[3] = (uint8_t)(out[3] + 8u);
+    }
+    if (gb->tb & b) out[5] = (st == 4u || st == 12u) ? 92u : ((st & 1u) ? 40u : 58u);
+}
+
+/* Play the groove on this step, with a drummer's dynamics and a little human unevenness */
+static void song_play_groove(uint8_t grv, uint8_t st, uint8_t sec, uint8_t pflags, uint8_t bar_in_4, uint8_t sprog, uint8_t dkit)
+{
+    uint8_t h[6];
+    uint32_t sc, r = song_rand(), k;
+    (void)bar_in_4;
+    song_groove_hits(grv, st, sec, pflags, sprog, h);
+    /* section dynamics (% of the written velocity) */
+    sc = (sec == SEC_WALL) ? ((pflags & PART_FINAL) ? 106u : 100u)
+       : (sec == SEC_VERSE) ? ((pflags & PART_SECOND) ? 92u : 88u)
+       : (sec == SEC_INTRO) ? (70u + sprog * 7u)
+       : (pflags & PART_OUTRO) ? (80u - sprog * 10u) : 76u;
+    for (k = 0u; k < 6u; k++) {
+        uint32_t v, crash;
+        if (k == 4u || !h[k]) continue;
+        crash = (k == 2u && h[k] >= 128u);
+        v = crash ? (h[k] & 127u) : h[k];
+        v = (v * sc) / 100u;
+        v = v + (r & 7u);                       /* 0..7 louder: no two hits the same */
+        r >>= 3;
+        if (v > 127u) v = 127u;
+        if (v < 8u) v = 8u;
+        h[k] = crash ? (uint8_t)(128u + v) : (uint8_t)v;
+    }
+    if (dkit == DKIT_TAMB) {
+        /* the percussion-only kit: snare -> accented tambourine, hats -> brushed shaker, kick soft */
+        if (h[1] > h[5]) h[5] = h[1];
+        if (h[2] && h[2] < 128u && h[2] > h[5]) h[5] = (uint8_t)(h[2] * 3u / 4u);
+        h[1] = 0u;
+        if (h[2] < 128u) h[2] = 0u;
+        h[0] = (uint8_t)(h[0] >> 1);
+    }
+    if (h[0]) g_drums.kick_trig = h[0];
+    if (h[1]) g_drums.snare_trig = h[1];
+    if (h[2]) g_drums.hat_trig = h[2];
+    if (h[3]) { g_drums.tom_pitch = h[4]; g_drums.tom_trig = h[3]; }
+    if (h[5]) g_drums.tamb_trig = h[5];
+}
+
+/* Fills, builds, stops and section-start crashes over whatever beat is playing */
+static void song_drum_overlay(uint8_t st, uint8_t sec, uint8_t pflags, int crash_pt, uint8_t dkit)
+{
+    uint8_t fk = g_song.fill_kind, fv = g_song.fill_var & 3u;
+    uint32_t sc = (sec == SEC_WALL) ? 100u : (sec == SEC_VERSE) ? 92u : 84u;
+    uint8_t sn = 0u, tm = 0u, tp = 0u, kk = 0u, quiet = 0u;
+
+    /* the downbeat of a new part: a crash and a solid kick (soft on the outro) */
+    if (crash_pt && g_song.part_bar == 0u) {
+        uint8_t cv = (sec == SEC_WALL) ? ((pflags & PART_FINAL) ? 250u : 240u) : (pflags & PART_OUTRO) ? 196u : 214u;
+        if (g_drums.hat_trig < cv) g_drums.hat_trig = cv;
+        if (g_drums.kick_trig < 104u) g_drums.kick_trig = (pflags & PART_OUTRO) ? 92u : 112u;
+    }
+    if (fk == FK_NONE) return;
+    switch (fk) {
+        case FK_PICKUP:
+            if (st == 14u) sn = 66u;
+            else if (st == 15u) sn = 88u;
+            break;
+        case FK_SMALL:
+            if (st < 12u) break;
+            quiet = 1u;
+            if (fv == 0u)      { if (st == 12u) sn = 96u; else if (st == 13u) sn = 70u; else if (st == 14u) { tm = 100u; tp = 2u; } else { tm = 112u; tp = 0u; } }
+            else if (fv == 1u) { tm = (uint8_t)(90u + (st - 12u) * 8u); tp = (st < 14u) ? 2u : (st == 14u) ? 1u : 0u; }
+            else if (fv == 2u) { if (st == 12u) kk = 96u; else if (st == 14u) sn = 98u; else if (st == 15u) sn = 116u; }
+            else               { if (st == 12u) sn = 100u; else if (st == 14u) { tm = 104u; tp = 1u; } else if (st == 15u) { tm = 116u; tp = 0u; kk = 100u; } }
+            break;
+        case FK_BIG:
+            if (st < 8u) break;
+            quiet = 1u;
+            if (fv & 1u) {
+                /* a 16th snare run, getting louder */
+                sn = (uint8_t)(62u + (st - 8u) * 8u);
+                if (st == 15u) kk = 104u;
+            } else if (st < 12u) {
+                if (st == 8u || st == 10u) sn = (st == 8u) ? 100u : 106u;
+                if (st == 11u) sn = 70u;
+            } else {
+                tm = (uint8_t)(96u + (st - 12u) * 8u);
+                tp = (st == 12u) ? 2u : (st == 13u) ? 2u : (st == 14u) ? 1u : 0u;
+                if (st == 15u) kk = 108u;
+            }
+            break;
+        case FK_BUILD:
+            /* the snare build into the last chorus: 8ths, then 16ths, getting louder; kick on the beats */
+            quiet = 1u;
+            if (st < 8u) { if ((st & 1u) == 0u) sn = (uint8_t)(54u + st * 4u); }
+            else sn = (uint8_t)(80u + (st - 8u) * 6u);
+            if ((st & 3u) == 0u) kk = 100u;
+            break;
+        case FK_STOP:
+            /* the band stops dead on beat 4; the snare counts it back in */
+            if (st >= 12u) {
+                g_drums.kick_trig = 0u; g_drums.snare_trig = 0u; g_drums.hat_trig = 0u;
+                g_drums.tom_trig = 0u; g_drums.tamb_trig = 0u;
+                if (st == 15u) g_drums.snare_trig = 112u;
+            }
+            return;
+        default: break;
+    }
+    if (quiet) { if (g_drums.hat_trig < 128u) g_drums.hat_trig = 0u; g_drums.tamb_trig = 0u; }
+    if (sn) {
+        sn = (uint8_t)((sn * sc) / 100u);
+        if (dkit == DKIT_TAMB) g_drums.tamb_trig = sn; else g_drums.snare_trig = sn;
+    }
+    if (tm) { g_drums.tom_pitch = tp; g_drums.tom_trig = (uint8_t)((tm * sc) / 100u); }
+    if (kk) g_drums.kick_trig = kk;
+}
+
 /* Sample-accurate generative & preset song tick */
 static void song_audio_tick(uint32_t n_frames)
 {
@@ -1021,37 +1470,56 @@ static void song_audio_tick(uint32_t n_frames)
     g_song.samp_acc -= cur_len;
     if (g_song.samp_acc > cur_len) g_song.samp_acc = 0u;
 
-    uint8_t bsteps = (g_user_seq_mode || g_custom_prog_on || g_song.bar_steps < 12u || g_song.bar_steps > 20u)
-                   ? 16u : g_song.bar_steps;
+    /* v0.95: every bar is 4/4 (a band doesn't slip into 7/8 by accident); the 16 steps index all tables */
     uint8_t bpos = (uint8_t)(g_song.bar_step_pos + 1u);
-    if (bpos >= bsteps) bpos = 0u;
+    if (bpos >= 16u) bpos = 0u;
     g_song.bar_step_pos = bpos;
-    /* Keep step index strictly 0..15 for all pattern tables; 5/4 tail (16..19) echoes beat 4 (12..15) */
-    uint8_t st = (bpos < 16u) ? bpos : (uint8_t)(bpos - 4u);
+    g_song.bar_steps = 16u;
+    uint8_t st = bpos;
     g_song.step = st;
     uint8_t held_chord_bar = 0u;
     if (bpos == 0u) {
         uint8_t old_ch = g_song.chord_idx;
         uint8_t old_pr = g_song.cur_prog_id;
-        g_song.bar = (uint8_t)((g_song.bar + 1u) % 24u);
-        if (g_song.bar == 0u) {
-            g_song.cycle++;
-            if (g_song.evolve_on)
-                song_evolve_cycle();
+        uint8_t new_part = 0u;
+
+        /* Walk the song form: next bar, next part, and round to the top (EVOLVE: a new movement) */
+        if (g_song.part_bar == 255u) {
+            g_song.part_bar = 0u;
+            new_part = 1u;
+        } else if ((uint8_t)(g_song.part_bar + 1u) >= g_song.part_len) {
+            g_song.part_bar = 0u;
+            g_song.form_part++;
+            new_part = 1u;
+            if (g_song.form_part >= GAZE_FORMS[g_song.form_tpl % GAZE_NFORMS].n) {
+                g_song.form_part = 0u;
+                g_song.cycle++;
+                if (g_song.evolve_on)
+                    song_evolve_cycle();
+            }
+        } else {
+            g_song.part_bar++;
         }
-        if (g_song.evolve_on && (g_song.bar & 3u) == 0u && g_song.bar > 0u)
+        song_enter_part();
+        g_song.bar = (uint8_t)(song_part_start_bar(g_song.form_part) + g_song.part_bar);
+        g_song.sec_prog = (uint8_t)(((uint32_t)g_song.part_bar * 4u) / g_song.part_len);
+
+        /* EVOLVE: the second verse sings the melody with one small change, like a second verse does */
+        if (new_part && g_song.evolve_on && (g_song.part_flags & PART_SECOND) && song_cur_part()->sec == SEC_VERSE)
             song_evolve_step();
+
         if (g_song.scene == 1u)      g_song.section = SEC_VERSE;
         else if (g_song.scene == 2u) g_song.section = SEC_WALL;
         else if (g_song.scene == 3u) g_song.section = SEC_HAZE;
-        else if (g_song.bar < 4u)    g_song.section = (g_song.cycle > 0u && g_song.evolve_on) ? SEC_VERSE : SEC_INTRO;
-        else if (g_song.bar < 12u)   g_song.section = SEC_VERSE;
-        else if (g_song.bar < 20u)   g_song.section = SEC_WALL;
-        else                         g_song.section = SEC_HAZE;
+        else {
+            uint8_t ps = song_cur_part()->sec;
+            /* after the first time round, EVOLVE goes straight back into a verse */
+            if (ps == SEC_INTRO && g_song.cycle > 0u && g_song.evolve_on) ps = SEC_VERSE;
+            g_song.section = ps;
+        }
 
         /* Organic per-bar micro-variation:
-         * Smooth pedalboard drift (fuzz/cab/trem/rev/chorus/delay/hall/shimmer/wobble),
-         * subtle playing-style shifts, and bounded chord-length breathing — all locked on bar downbeats! */
+         * Smooth pedalboard drift (fuzz/cab/trem/rev/chorus/delay/hall/shimmer/wobble), locked on bar downbeats */
         uint32_t rv  = song_rand();
         uint32_t rv2 = song_rand();
         g_rand_fuzz_off    = song_drift_walk(g_rand_fuzz_off,    rv,       2,  8);
@@ -1065,33 +1533,26 @@ static void song_audio_tick(uint32_t n_frames)
         g_rand_shim_off    = song_drift_walk(g_rand_shim_off,    rv2 >> 12,2,  8);
         g_rand_wow_off     = song_drift_walk(g_rand_wow_off,     rv2 >> 15,2,  6);
 
-        /* Subtle per-bar guitar playing-style variation (~22% chance on non-Wall bars, returns home otherwise) */
-        if (g_song.section != SEC_WALL && ((rv2 >> 18) & 31u) < 7u) {
-            g_song.pick_var = (uint8_t)((g_song.pick_mode + 1u + ((rv2 >> 23) % 3u)) & 3u);
-        } else {
-            g_song.pick_var = 255u;
+        /* A guitarist keeps one way of playing for a whole part: the second verse may change it */
+        if (new_part) {
+            if (g_song.section == SEC_VERSE && (g_song.part_flags & PART_SECOND) && ((rv2 >> 18) & 3u) == 0u)
+                g_song.pick_var = (uint8_t)((g_song.pick_mode + 1u + ((rv2 >> 23) % 3u)) & 3u);
+            else
+                g_song.pick_var = 255u;
         }
 
         if (!g_user_seq_mode) {
-            g_song.bpm_drift = (int8_t)song_drift_walk(g_song.bpm_drift, rv >> 12, 1, 3);
-            if (!g_custom_prog_on && g_song.bar > 0u) {
-                uint32_t ts = (rv >> 15) & 31u;
-                if (ts < 2u)      g_song.bar_steps = 12u; /* occasional 3/4 bar */
-                else if (ts < 4u) g_song.bar_steps = 14u; /* occasional 7/8 bar */
-                else if (ts < 6u) g_song.bar_steps = 20u; /* occasional 5/4 bar */
-                else              g_song.bar_steps = 16u; /* 4/4 home groove */
-            } else {
-                g_song.bar_steps = 16u;
-            }
+            /* a live band breathes a beat or two either way, and pushes a little in the walls */
+            g_song.bpm_drift = (int8_t)song_drift_walk(g_song.bpm_drift, rv >> 12, 1, 2);
+            if (g_song.section == SEC_WALL && g_song.bpm_drift < 1) g_song.bpm_drift = 1;
         } else {
-            /* Keep tempo & 4/4 bar grid strictly locked when accompanying a user sequence */
+            /* Keep tempo strictly locked when accompanying a user sequence */
             g_song.bpm_drift = 0;
-            g_song.bar_steps = 16u;
         }
 
         if (g_custom_prog_on) {
-            /* User's custom 4-bar chord loop: hold each chord for 2 bars (+1 extra bar) */
-            g_song.chord_idx = (uint8_t)((g_song.bar >> 1) & 3u);
+            /* User's custom 4-bar chord loop: hold each chord for 2 bars */
+            g_song.chord_idx = (uint8_t)((g_song.part_bar >> 1) & 3u);
             g_song.cur_prog_id = g_song.prog_verse;
         } else {
             uint8_t fs = g_song.form_style;
@@ -1102,32 +1563,25 @@ static void song_audio_tick(uint32_t n_frames)
             } else if (g_song.chord_bars == 2u && g_song.section != SEC_WALL) {
                 cb = 2u;
             }
-            /* Hold each chord for +1 extra bar (1->2, 2->3, capped at 4 for full Intro/Haze drone) */
-            if (cb < 4u) cb = (uint8_t)(cb + 1u);
+            /* chords change on the phrase grid: 1, 2 or 4 bars each, always starting a part on chord 1 */
             uint8_t cmask = (fs == FORM_TWO_CHORD && g_song.section != SEC_WALL) ? 1u : 3u;
-            g_song.chord_idx = (uint8_t)((g_song.bar / cb) & cmask);
+            g_song.chord_idx = (uint8_t)((g_song.part_bar / cb) & cmask);
 
             if (fs == FORM_REPRISE) {
-                /* Return to main progression across Intro/Verse/Wall; brief Haze departure then home */
-                g_song.cur_prog_id = (g_song.section == SEC_HAZE) ? g_song.prog_bridge : g_song.prog_verse;
+                /* Return to main progression across Intro/Verse/Wall; the bridge departs, then home */
+                g_song.cur_prog_id = (g_song.section == SEC_HAZE && !(g_song.part_flags & PART_OUTRO))
+                                   ? g_song.prog_bridge : g_song.prog_verse;
             } else {
-                /* Classic/Hypnotic/Two-Chord: keep Wall consistent on Reprise/Hypnotic, slight shift on Classic odd cycles */
+                /* Classic: the walls shift a little on odd movements */
                 uint8_t wall_p = (fs == FORM_CLASSIC && (g_song.cycle & 1u))
                                ? (uint8_t)((g_song.prog_wall + 2u) % GAZE_NPROGS)
                                : g_song.prog_wall;
-                if (g_song.section == SEC_WALL)      g_song.cur_prog_id = wall_p;
-                else if (g_song.section == SEC_HAZE) g_song.cur_prog_id = (fs == FORM_TWO_CHORD) ? g_song.prog_verse : g_song.prog_bridge;
-                else                                 g_song.cur_prog_id = g_song.prog_verse;
-            }
-
-            /* Bounded chord-length variation: gently stretch +1 bar (~22% if held < cb+1) or advance 1 bar early (~15%) */
-            if (!g_user_seq_mode && g_song.prev_chord_idx != 255u && g_song.cur_prog_id == old_pr) {
-                uint32_t cl = (rv >> 20) & 31u;
-                if (g_song.chord_idx != old_ch && cl < 7u && g_song.chord_hold_cnt < (uint8_t)(cb + 1u)) {
-                    g_song.chord_idx = old_ch; /* dreamy +1 bar chord hold */
-                } else if (g_song.chord_idx == old_ch && cl >= 27u && g_song.chord_hold_cnt >= 1u) {
-                    g_song.chord_idx = (uint8_t)((old_ch + 1u) & cmask); /* subtle early chord push */
-                }
+                if (g_song.section == SEC_WALL)
+                    g_song.cur_prog_id = wall_p;
+                else if (g_song.section == SEC_HAZE)
+                    g_song.cur_prog_id = (fs == FORM_TWO_CHORD || (g_song.part_flags & PART_OUTRO)) ? g_song.prog_verse : g_song.prog_bridge;
+                else
+                    g_song.cur_prog_id = g_song.prog_verse;
             }
         }
         if (g_song.prev_chord_idx != 255u && g_song.chord_idx == old_ch && g_song.cur_prog_id == old_pr) {
@@ -1137,6 +1591,10 @@ static void song_audio_tick(uint32_t n_frames)
             g_song.chord_hold_cnt = 1u;
         }
         g_song.prev_chord_idx = g_song.chord_idx;
+
+        /* This bar's drum fill */
+        g_song.fill_kind = song_pick_fill((rv >> 24) & 255u);
+        g_song.fill_var = (uint8_t)((rv2 >> 26) & 3u);
     }
 
     if ((st & 3u) == 0u) g_song.beat_flash = 14u;
@@ -1208,14 +1666,19 @@ static void song_audio_tick(uint32_t n_frames)
      * INTRO swells filter open bar by bar (0->3) -> VERSE settles into pocket ->
      * WALL explodes brighter & fuzzier -> HAZE floats in dream wash! */
     uint8_t sec = g_song.section;
-    uint8_t bar_in_4 = g_song.bar & 3u;
+    uint8_t bar_in_4 = g_song.part_bar & 3u;
+    uint8_t sprog = g_song.sec_prog;         /* 0..3 through the current part */
+    uint8_t pflags = (g_song.scene == 0u) ? g_song.part_flags : 0u;
     uint8_t bm_mode = g_song.breath_mode;
+    /* the last bar before a wall: the band takes a breath */
+    int pre_wall = (g_song.scene == 0u && g_song.next_sec == SEC_WALL && sec != SEC_WALL
+                    && (uint8_t)(g_song.part_bar + 1u) == g_song.part_len);
     switch (sec) {
         case SEC_INTRO:
-            g_section_fuzz_boost = -22 + (int32_t)bar_in_4 * 5;
-            g_section_cab_boost  = -18 + (int32_t)bar_in_4 * 6;
+            g_section_fuzz_boost = -22 + (int32_t)sprog * 5;
+            g_section_cab_boost  = -18 + (int32_t)sprog * 6;
             g_section_wash_boost =  12;
-            g_section_wall_scale =  76 + (int32_t)bar_in_4 * 6;
+            g_section_wall_scale =  76 + (int32_t)sprog * 6;
             break;
         case SEC_VERSE:
             g_section_fuzz_boost =  -2;
@@ -1224,16 +1687,17 @@ static void song_audio_tick(uint32_t n_frames)
             g_section_wall_scale =  94;
             break;
         case SEC_WALL:
-            g_section_fuzz_boost =  16;
-            g_section_cab_boost  =  12;
-            g_section_wash_boost =  12;
-            g_section_wall_scale = 108;
+            /* the last chorus is the biggest wall of the song */
+            g_section_fuzz_boost = (pflags & PART_FINAL) ? 22 : 16;
+            g_section_cab_boost  = (pflags & PART_FINAL) ? 16 : 12;
+            g_section_wash_boost = (pflags & PART_FINAL) ? 16 : 12;
+            g_section_wall_scale = (pflags & PART_FINAL) ? 112 : 108;
             break;
-        default: /* SEC_HAZE */
+        default: /* SEC_HAZE: the bridge, or the outro dissolving into wash */
             g_section_fuzz_boost = -14;
-            g_section_cab_boost  =  -8;
-            g_section_wash_boost =  20;
-            g_section_wall_scale =  86;
+            g_section_cab_boost  = (pflags & PART_OUTRO) ? -8 - (int32_t)sprog * 4 : -8;
+            g_section_wash_boost = (pflags & PART_OUTRO) ? 20 + (int32_t)sprog * 4 : 20;
+            g_section_wall_scale = (pflags & PART_OUTRO) ? 86 - (int32_t)sprog * 5 : 86;
             break;
     }
 
@@ -1278,7 +1742,7 @@ static void song_audio_tick(uint32_t n_frames)
         if (sm) {
             int do_strum = 0;
             if (st == 0u) do_strum = 1;
-            else if (sec == SEC_INTRO && bar_in_4 >= 2u && st == 8u) do_strum = 1;
+            else if (sec == SEC_INTRO && sprog >= 2u && st == 8u) do_strum = 1;
             else if (sec == SEC_HAZE && st == 8u && dens > 55u) do_strum = 1;
             else if (sec == SEC_VERSE || sec == SEC_WALL) {
                 if (sm == 3u) do_strum = 1;
@@ -1305,16 +1769,18 @@ static void song_audio_tick(uint32_t n_frames)
 
     /* 2) Motorik / Baggy Bass with Bar-4 Passing-Note Turnaround! */
     uint8_t bm = g_song.bass_mask[st];
-    int bass_rest = (bm_mode == BREATH_FLOATING && (sec == SEC_HAZE || (sec == SEC_INTRO && bar_in_4 < 2u)))
+    int bass_rest = (bm_mode == BREATH_FLOATING && (sec == SEC_HAZE || (sec == SEC_INTRO && sprog < 2u)))
                  || (bm_mode == BREATH_AIRY && sec == SEC_HAZE && bar_in_4 < 2u)
-                 || (bm_mode == BREATH_FLOATING && g_song.bar == 11u && st >= 8u); /* pre-Wall breath */
-    if (!bass_rest && bm && (sec != SEC_INTRO || (bar_in_4 >= 2u && (st == 0u || st == 8u))) && (sec != SEC_HAZE || st == 0u)) {
+                 || (bm_mode == BREATH_FLOATING && pre_wall && st >= 8u)       /* pre-Wall breath */
+                 || (g_song.fill_kind == FK_STOP && st >= 12u)                 /* the band stops with the drums */
+                 || ((pflags & PART_OUTRO) && (uint8_t)(g_song.part_bar + 2u) >= g_song.part_len && st > 0u);
+    if (!bass_rest && bm && (sec != SEC_INTRO || (sprog >= 2u && (st == 0u || st == 8u))) && (sec != SEC_HAZE || st == 0u)) {
         if (st == 0u || dens >= 30u) {
             uint32_t bn = pitch_above(38u, r_pc); /* D2..C#3, exact chord root pitch class */
             if (bm == 2u) bn += 12u;
             else if (bm == 3u) bn += 7u;
             /* Musical passing-note walk on Bar 4 steps 14-15 leading into next Bar 1! */
-            if (bar_in_4 == 3u && st >= 14u) bn += 2u;
+            if (bar_in_4 == 3u && st >= 14u && g_song.part_len >= 4u) bn += 2u;
             g_bass.note = (uint8_t)bn;
             g_bass.inc = midi_to_inc(bn);
             g_bass.vel = (st == 0u) ? 112u : 90u;
@@ -1326,12 +1792,13 @@ static void song_audio_tick(uint32_t n_frames)
     }
 
     /* 3) 8-Bar Stretched Phrased Counter-Lead Melody (2x longer notes synced to 2-bar chord holds!) */
-    uint8_t p_bar = (uint8_t)((g_song.bar >> 1) & 3u);
-    uint8_t p_st  = (uint8_t)(((g_song.bar & 1u) << 3) | (st >> 1));
+    uint8_t p_bar = (uint8_t)((g_song.part_bar >> 1) & 3u);
+    uint8_t p_st  = (uint8_t)(((g_song.part_bar & 1u) << 3) | (st >> 1));
     int inst_only = (sec == SEC_INTRO || sec == SEC_HAZE);
-    int pre_wall_breath = (g_song.bar == 11u && st >= 8u);
+    int pre_wall_breath = (pre_wall && st >= 8u);
     int lead_rest = inst_only || pre_wall_breath
-                 || (bm_mode == BREATH_FLOATING && ((sec == SEC_VERSE && g_song.bar < 6u) || (sec != SEC_WALL && p_bar >= 2u)));
+                 || (bm_mode == BREATH_FLOATING && ((sec == SEC_VERSE && g_song.part_bar < 2u && !(pflags & PART_SECOND))
+                                                    || (sec != SEC_WALL && p_bar >= 2u)));
     /* Drive vocal formant openness from active section (closed oo/oh in Verse, open ah/oh in Chorus/Wall) */
     g_lead.vowel_tgt = (sec == SEC_WALL) ? ((p_bar == 3u) ? 1u : 2u)
                      : (p_bar >= 2u) ? 1u : 0u;
@@ -1358,6 +1825,23 @@ static void song_audio_tick(uint32_t n_frames)
         } else if (cell == LEAD_HOLD) {
             /* Keep singing current note cleanly; refresh harmony swell on section transitions */
             g_lead.harm_lvl_tgt = (sec == SEC_WALL) ? 4096u : 1800u;
+        } else if (cell == LEAD_STEP_UP || cell == LEAD_STEP_DN) {
+            /* v0.95 passing tone: a step from the last sung note that doesn't rub against the chord.
+             * The harmony voice holds its note under it (oblique motion), as a backing singer would. */
+            uint32_t prev_n = g_lead.note;
+            if (prev_n >= 36u && prev_n <= 96u && g_lead.gate) {
+                uint32_t lo_l = (g_patch.lead_oct == 0u) ? 46u : (g_patch.lead_oct == 2u) ? 62u : 53u;
+                uint32_t hi_l = (g_patch.lead_oct == 0u) ? 65u : (g_patch.lead_oct == 2u) ? 81u : 72u;
+                int32_t dir = (cell == LEAD_STEP_UP) ? 1 : -1;
+                if (dir > 0 && prev_n + 2u > hi_l) dir = -1;
+                if (dir < 0 && prev_n < lo_l + 2u) dir = 1;
+                uint32_t ln = song_passing_tone(prev_n, dir, ch, r_pc);
+                g_lead.note = (uint8_t)ln;
+                g_lead.target_inc = midi_to_inc(ln);
+                g_lead.vel = (sec == SEC_WALL) ? 106u : 86u;
+                g_lead.gate = 1u;
+                g_lead.trig = 1u;
+            }
         } else if (cell >= 0) {
             /* Base register driven by g_patch.lead_oct: 0=Low (-1 Oct), 1=Mid (0), 2=High (+1 Oct) */
             uint32_t oct_base = (g_patch.lead_oct == 0u) ? 46u : (g_patch.lead_oct == 2u) ? 62u : 53u;
@@ -1387,8 +1871,9 @@ static void song_audio_tick(uint32_t n_frames)
                         if (cand < (int32_t)min_l || cand > (int32_t)max_l) continue;
                         int32_t dist = cand - (int32_t)prev_n;
                         if (dist < 0) dist = -dist;
-                        /* Small bonus for matching the pattern's intended contour while strongly rewarding close steps */
-                        int32_t score = dist * 3 + (ti == tone_idx ? 0 : 4);
+                        /* v0.95: the written tone wins (that is the melody's shape); among its octaves, and
+                         * between near-equal choices, the closest to the last note (smooth voice-leading) */
+                        int32_t score = dist * 2 + (ti == tone_idx ? 0 : 11);
                         if (score < best_score) {
                             best_score = score;
                             best_n = (uint32_t)cand;
@@ -1421,14 +1906,22 @@ static void song_audio_tick(uint32_t n_frames)
     }
 
     /* 4) Shoegaze Drums & Atmospheric Percussion (Shoegaze Kit / Tape Loop / Tamb+Shaker / Submerged) */
-    int drum_hush = (bm_mode == BREATH_FLOATING && (sec == SEC_INTRO || sec == SEC_HAZE || (g_song.bar == 11u && st >= 4u)))
-                 || (bm_mode == BREATH_AIRY && sec == SEC_INTRO && bar_in_4 < 2u);
+    int drum_hush = (bm_mode == BREATH_FLOATING && (sec == SEC_INTRO || sec == SEC_HAZE || (pre_wall && st >= 4u)))
+                 || (bm_mode == BREATH_AIRY && sec == SEC_INTRO && sprog < 2u)
+                 || ((pflags & PART_OUTRO) && sprog >= 3u && !(g_song.part_bar + 1u == g_song.part_len && st == 0u));
     if (g_patch.drums > 0u && !drum_hush) {
         uint8_t dk = g_song.drum_kick[st];
         uint8_t ds = g_song.drum_snare[st];
         uint8_t dh = g_song.drum_hat[st];
         uint8_t dkit = g_patch.drum_kit % DKIT_NMODES;
+        uint8_t grv = g_patch.drum_groove % GRV_NMODES;
+        /* crash on the downbeat of each new part, and of each 4-bar phrase in a wall */
+        int crash_pt = (st == 0u) && ((g_song.part_bar == 0u && (g_song.form_part > 0u || g_song.cycle > 0u))
+                                      || (sec == SEC_WALL && bar_in_4 == 0u));
 
+        if (grv != GRV_AUTO) {
+            song_play_groove(grv, st, sec, pflags, bar_in_4, sprog, dkit);
+        } else
         /* Hypnotic tambourine & brushed shaker shimmer */
         if (dkit == DKIT_TAMB) {
             /* Percussion-only haze: soft 16th brushed pulse + accented tambourine on beats 2 & 4,
@@ -1437,7 +1930,7 @@ static void song_audio_tick(uint32_t n_frames)
             if (st == 4u || st == 12u) g_drums.tamb_trig = (sec == SEC_WALL) ? 118u : 96u;
             else if ((st & 1u) == 0u)  g_drums.tamb_trig = (sec == SEC_INTRO) ? 46u : 68u;
             else if (sec == SEC_WALL)  g_drums.tamb_trig = 44u;
-            if (st == 0u && bar_in_4 == 0u && g_song.bar >= 4u) g_drums.hat_trig = 185u; /* soft wash swell */
+            if (crash_pt) g_drums.hat_trig = 185u; /* soft wash swell */
         } else if (dkit == DKIT_SLAM) {
             /* Spacious, slow-breathing half-time stairwell boom groove (headphone-friendly warm air around kick & beat-3 snare) */
             if (sec == SEC_INTRO) {
@@ -1455,7 +1948,7 @@ static void song_audio_tick(uint32_t n_frames)
                     }
                 }
             } else if (sec == SEC_HAZE) {
-                if (st == 0u && g_song.bar == 20u) g_drums.hat_trig = 200u;
+                if (crash_pt) g_drums.hat_trig = 200u;
                 if (st == 0u) { g_drums.kick_trig = 68u; g_drums.tom_pitch = 0u; g_drums.tom_trig = 60u; }
                 if ((bar_in_4 & 1u) && st == 8u) g_drums.snare_trig = 68u;
             } else {
@@ -1469,7 +1962,7 @@ static void song_audio_tick(uint32_t n_frames)
                     else if (st == 14u) { g_drums.tom_pitch = 0u; g_drums.tom_trig = (sec == SEC_WALL) ? 96u : 82u; }
                 }
                 if ((st & 3u) == 0u) {
-                    g_drums.hat_trig = (st == 0u && bar_in_4 == 0u && g_song.bar >= 4u) ? 220u : (sec == SEC_WALL ? 82u : 68u);
+                    g_drums.hat_trig = crash_pt ? 220u : (sec == SEC_WALL ? 82u : 68u);
                 }
             }
         } else {
@@ -1501,17 +1994,13 @@ static void song_audio_tick(uint32_t n_frames)
                     if (bar_in_4 >= 2u && st == 0u && dk) g_drums.kick_trig = (uint8_t)(dk * 2u / 3u);
                     if (bar_in_4 >= 1u && dh && dh < 128u && (st & 3u) == 0u) g_drums.hat_trig = (uint8_t)(dh * 2u / 3u);
                 }
-                if (bm_mode == BREATH_DRIVING && bar_in_4 == 3u && (st == 12u || st == 14u || st == 15u))
-                    g_drums.snare_trig = (st == 12u) ? 88u : (st == 14u) ? 102u : 116u;
             } else if (sec == SEC_HAZE) {
-                if (st == 0u && g_song.bar == 20u) g_drums.hat_trig = 220u;
+                if (crash_pt) g_drums.hat_trig = 220u;
                 if (st == 0u && dk) g_drums.kick_trig = (uint8_t)(dk * 2u / 3u);
                 if (dkit == DKIT_THUNDER) {
                     if (st == 0u || st == 8u) { g_drums.tom_pitch = 0u; g_drums.tom_trig = 80u; }
                     else if (st == 4u || st == 12u) { g_drums.tom_pitch = 1u; g_drums.tom_trig = 66u; }
                 }
-                if (bm_mode == BREATH_DRIVING && bar_in_4 == 3u && (st == 14u || st == 15u))
-                    g_drums.snare_trig = (st == 14u) ? 86u : 108u;
             } else {
                 if (dk) g_drums.kick_trig = (dkit_drive && sec == SEC_WALL) ? (uint8_t)(dk > 115u ? 127u : dk + 12u) : dk;
                 else if (dkit_drive && bm_mode == BREATH_DRIVING && g_patch.style != STYLE_AMBIENT && ((sec == SEC_WALL && (st == 6u || st == 10u || st == 14u)) || ((bar_in_4 == 1u || bar_in_4 == 3u) && st == 14u)))
@@ -1534,24 +2023,20 @@ static void song_audio_tick(uint32_t n_frames)
                     if (st == 4u || st == 12u) g_drums.snare_trig = (sec == SEC_WALL) ? 110u : 98u;
                 }
 
-                if (bar_in_4 == 3u && st >= 12u && (bm_mode == BREATH_DRIVING || (sec == SEC_WALL && bm_mode == BREATH_AIRY) || dkit >= DKIT_THUNDER)) {
-                    if (st == 12u) { g_drums.tom_pitch = 2u; g_drums.tom_trig = (dkit == DKIT_THUNDER) ? 84u : 96u; }
-                    else if (st == 14u) { g_drums.tom_pitch = 1u; g_drums.tom_trig = (dkit == DKIT_THUNDER) ? 94u : 108u; g_drums.snare_trig = 78u; }
-                    else if (st == 15u) { g_drums.tom_pitch = 0u; g_drums.tom_trig = (dkit == DKIT_THUNDER) ? 102u : 120u; g_drums.snare_trig = 102u; }
-                }
                 if (dh) {
-                    if (st == 0u && (bar_in_4 == 0u && g_song.bar >= 4u))
+                    if (crash_pt)
                         g_drums.hat_trig = 240u;
-                    else if (dh >= 128u && sec == SEC_VERSE && !dkit_drive && dkit != DKIT_BRUSH)
-                        g_drums.hat_trig = 76u;
+                    else if (dh >= 128u && sec != SEC_WALL)
+                        g_drums.hat_trig = 76u;   /* a closed hat: the verse saves the cymbals for the wall */
                     else
                         g_drums.hat_trig = (dkit_drive && dh < 110u) ? (uint8_t)(dh + 16u) : dh;
                 } else if (dkit_drive && g_patch.style != STYLE_AMBIENT && (st & 1u) == 0u) {
                     /* Driving 8th-note hi-hat / ride-crash momentum */
-                    g_drums.hat_trig = (st == 0u && bar_in_4 == 0u) ? 228u : (sec == SEC_WALL ? 104u : 82u);
+                    g_drums.hat_trig = crash_pt ? 228u : (sec == SEC_WALL ? 104u : 82u);
                 }
             }
         }
+        song_drum_overlay(st, sec, pflags, crash_pt, dkit);
     }
 }
 

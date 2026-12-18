@@ -165,12 +165,12 @@ def page_shell(title: str, active: str, body: str) -> str:
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>{html.escape(title)} — GAZE-1 v0.9 beta</title>
+<title>{html.escape(title)} — GAZE-1 v0.95 beta</title>
 <style>{DOC_CSS}</style>
 </head>
 <body>
 <header><div class="bar">
-  <a class="brand" href="index.html">GAZE-1 v0.9 beta · FM-1_960</a>
+  <a class="brand" href="index.html">GAZE-1 v0.95 beta · FM-1_960</a>
   <nav>
     <a href="index.html"{cls("home")}>Studio &amp; Emulator</a>
     <a href="download.html"{cls("download")}>Download .fwsc</a>
@@ -230,15 +230,15 @@ def main():
     fw_bytes = (WEB / "gaze-fm1.fwsc").read_bytes()
     sha = hashlib.sha256(fw_bytes).hexdigest()
     dl_body = f"""
-    <h1>Download GAZE-1 v0.9 beta Firmware</h1>
+    <h1>Download GAZE-1 v0.95 beta Firmware</h1>
     <div class="card">
-      <p>Flashable M-VAVE FM-1 firmware package (<code>FM-1_960</code>) with full FM-1 Live support (Screen Reader, Big Screen Mirror, Key Lights &amp; Remote Panel, PANEL OUT), longer organic shoegaze phrasing, 6 distinct guitar models, 4 vintage bass flavors, 8-slot Sequence Song Composer, and streamlined 4-page FX + <code>BAND</code> &amp; <code>PADS</code> controls.</p>
+      <p>Flashable M-VAVE FM-1 firmware package (<code>FM-1_960</code>) with whole-song shoegaze forms (intro, verses, choruses, bridge, a bigger last chorus, outro), melodies written as motif, answer and cadence, a drummer with 8 grooves and 4 fill modes, full FM-1 Live support (Screen Reader, Big Screen Mirror, Key Lights &amp; Remote Panel, PANEL OUT), 6 distinct guitar models, 4 vintage bass flavors, 8-slot Sequence Song Composer, and streamlined 4-page FX + <code>BAND</code> &amp; <code>PADS</code> controls.</p>
       <div class="meta">
-        <span class="k">File</span><span>gaze-fm1-0.9-beta.fwsc</span>
+        <span class="k">File</span><span>gaze-fm1-0.95-beta.fwsc</span>
         <span class="k">Size</span><span>{len(fw_bytes):,} bytes ({len(fw_bytes)/1024:.1f} KB)</span>
         <span class="k">SHA-256</span><span style="word-break:break-all;">{sha}</span>
       </div>
-      <a class="dl-btn" href="gaze-fm1.fwsc" download="gaze-fm1-0.9-beta.fwsc">Download gaze-fm1-0.9-beta.fwsc</a>
+      <a class="dl-btn" href="gaze-fm1.fwsc" download="gaze-fm1-0.95-beta.fwsc">Download gaze-fm1-0.95-beta.fwsc</a>
     </div>
     <h2>Flashing Instructions</h2>
     <ol>

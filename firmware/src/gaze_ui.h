@@ -17,10 +17,10 @@ enum {
     PAGE_ENV,
     PAGE_LFO,
     PAGE_EDIT,
-    PAGE_SEQ,
+    PAGE_SEQ,      /*  7: SEQ (BPM, Song, Drum Groove, Fills) */
     PAGE_ARP,
     PAGE_GLO,
-    PAGE_HOME_2,   /* 10: PERF (Section, My Chords, Beat Template, Whammy) */
+    PAGE_HOME_2,   /* 10: BAND (Guitar, Lead Voice, Drum Kit, Drum Level) */
     PAGE_FX_BYP1,  /* 11: BYP1 (Bypass Rev, Fuzz, Trem, Chorus) */
     PAGE_FX_BYP2,  /* 12: BYP2 (Bypass Chorus, Delay, Hall, Shimmer) */
     PAGE_FX_PADS,  /* 13: PADS (Live Chord Pad, Strum, Release, Root Key) */
@@ -398,7 +398,7 @@ static void ui_draw_center(void)
         }
     } else if (g_ui.page == PAGE_SEQ || g_ui.page == PAGE_SEQ_2 || g_ui.page == PAGE_SEQ_3 || g_ui.page == PAGE_SEQ_4) {
         /* Generative Shoegaze Song Creator View: Preset Song title OR GEN+Seed + 4-bar chords + Form */
-        const gaze_prog_t *pr = &GAZE_PROGS[g_song.cur_prog_id & 15u];
+        const gaze_prog_t *pr = &GAZE_PROGS[g_song.cur_prog_id % GAZE_NPROGS];
         char hdr[32];
         char nb[8];
         if (g_song.preset_song < GAZE_NSONGS) {
@@ -437,6 +437,11 @@ static void ui_draw_center(void)
             int is_s = (g_song.playing && g_song.section == i);
             cv_rect(sx, 47, 55, 16, is_s ? (i == SEC_WALL ? CG_AMBER : CG_ROSE) : CG_CARD);
             cv_rect(sx, 47, 55, 1, CG_BORDER);
+            if (is_s && g_song.part_len && g_song.part_bar != 255u) {
+                /* v0.95: how far through this part of the song */
+                int32_t pw = (55 * ((int32_t)g_song.part_bar + 1)) / (int32_t)g_song.part_len;
+                cv_rect(sx, 61, pw, 2, CG_CREAM);
+            }
             {
                 const char *sn = SEC_NAMES[i];
                 int32_t tw = text_w(&FONT_S, sn);
@@ -586,15 +591,13 @@ static void ui_draw_knobs(void)
             lbl[3] = "WASH";  ui_fmt_u(vstr[3], g_patch.wash);    pct[3] = g_patch.wash;
             break;
         case PAGE_HOME_2: {
-            static const char *const SC_S[4] = { "AUTO", "VRSE", "WALL", "BRDG" };
             lbl[0] = "GTR";  vstr[0][0] = 0; ui_str_cat(vstr[0], GTR_SHORT[g_patch.guitar_model % GTR_NMODELS], 10u);
             pct[0] = ((g_patch.guitar_model % GTR_NMODELS) * 100u) / (GTR_NMODELS - 1u); hi[0] = 1;
             lbl[1] = "LVOC"; vstr[1][0] = 0; ui_str_cat(vstr[1], LEAD_SHORT[g_patch.lead_voice % LEAD_NVOICES], 10u);
             pct[1] = ((g_patch.lead_voice % LEAD_NVOICES) * 100u) / (LEAD_NVOICES - 1u);
             lbl[2] = "KIT";  vstr[2][0] = 0; ui_str_cat(vstr[2], DKIT_SHORT[g_patch.drum_kit % DKIT_NMODES], 10u);
             pct[2] = ((g_patch.drum_kit % DKIT_NMODES) * 100u) / 7u;
-            lbl[3] = "SCEN"; vstr[3][0] = 0; ui_str_cat(vstr[3], SC_S[g_song.scene & 3u], 10u);
-            pct[3] = ((g_song.scene & 3u) * 100u) / 3u;
+            lbl[3] = "DRUMS"; ui_fmt_u(vstr[3], g_patch.drums); pct[3] = g_patch.drums;
             break;
         }
         case PAGE_FX_A:
@@ -675,8 +678,10 @@ static void ui_draw_knobs(void)
                 pct[1] = g_patch.seed;
             }
             hi[1] = 1;
-            lbl[2] = "DRUMS"; ui_fmt_u(vstr[2], g_patch.drums);   pct[2] = g_patch.drums;
-            lbl[3] = "KIT";   vstr[3][0] = 0; ui_str_cat(vstr[3], DKIT_SHORT[g_patch.drum_kit % DKIT_NMODES], 10u); pct[3] = ((g_patch.drum_kit % DKIT_NMODES) * 100u) / 7u;
+            lbl[2] = "GROOV"; vstr[2][0] = 0; ui_str_cat(vstr[2], GRV_SHORT[g_patch.drum_groove % GRV_NMODES], 10u);
+            pct[2] = ((g_patch.drum_groove % GRV_NMODES) * 100u) / (GRV_NMODES - 1u); hi[2] = (g_patch.drum_groove % GRV_NMODES) != GRV_AUTO;
+            lbl[3] = "FILLS"; vstr[3][0] = 0; ui_str_cat(vstr[3], FILL_SHORT[g_patch.drum_fill % FILL_NMODES], 10u);
+            pct[3] = ((g_patch.drum_fill % FILL_NMODES) * 100u) / (FILL_NMODES - 1u);
             break;
         }
         case PAGE_SEQ_2: {
@@ -879,7 +884,7 @@ static void ui_boot_splash(void)
     cv_begin(240u, 64u, CG_BG);
     {
         const char *t1 = "GAZE-1";
-        const char *t2 = "SHOEGAZE SYNTH v0.9 BETA";
+        const char *t2 = "SHOEGAZE SYNTH v0.95 BETA";
         int32_t w1 = text_w(&FONT_L, t1);
         int32_t w2 = text_w(&FONT_S, t2);
         cv_text((240 - w1) / 2, 8,  &FONT_L, t1, CG_CREAM);

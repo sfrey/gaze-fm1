@@ -5,7 +5,7 @@
  *   cc -O2 -fno-builtin -DDINGHY_WASM -DAPP_VER='"audit"' -Ifirmware/hal -Ifirmware/src -Ifirmware/gen \
  *      -o build/host/gaze_audit tests/gaze_audit.c
  *   build/host/gaze_audit song 0 40 out.wav          preset song P1, 40 s
- *   build/host/gaze_audit gen  <style> <seed> 40 out.wav   generative song
+ *   build/host/gaze_audit gen  <style> <seed> 40 out.wav [groove [kit]]   generative song
  *   build/host/gaze_audit live <gtr> 20 out.wav       strums + whammy + chord pads + bypass toggles
  */
 #include <stdio.h>
@@ -60,6 +60,8 @@ int main(int argc, char **argv)
         secs = (uint32_t)atoi(argv[4]); out = argv[5];
         gaze_load_preset(style % GAZE_NPRESETS);
         g_patch.seed = (uint8_t)seed;
+        if (argc >= 7) g_patch.drum_groove = (uint8_t)(atoi(argv[6]) % GRV_NMODES);   /* v0.95: optional groove */
+        if (argc >= 8) g_patch.drum_kit = (uint8_t)(atoi(argv[7]) % DKIT_NMODES);     /* and kit */
         g_song.preset_song = 255u;
         song_compose(g_patch.style, g_patch.seed, g_patch.root_key);
         song_start();

@@ -1,11 +1,11 @@
-# GAZE-1 v0.9 beta — 1-Page Cheat Sheet
+# GAZE-1 v0.95 beta — 1-Page Cheat Sheet
 
 ## FM-1 Hardware Pages & 4 Knobs
 
 | Button | Page | Knob 1 | Knob 2 | Knob 3 | Knob 4 |
 |---|---|---|---|---|---|
 | **HOME** (1×) | `HOME` | `GLIDE` (whammy) | `FUZZ` (drive) | `OP2` (Mod/Car) | `WASH` (macro) |
-| **HOME** (2×) | `BAND` | `GTR` (6 models) | `LVOC` (8 vocals) | `KIT` (8 kits) | `SCEN` (scene) |
+| **HOME** (2×) | `BAND` | `GTR` (6 models) | `LVOC` (8 vocals) | `KIT` (8 kits: `KIT/TAPE/TAMB/SUBM/ROOM/BRNZ/SLAM/THDR`) | `DRUMS` (level) |
 | **FX** (1×) | `FX-A` | `REV-B` (reverse) | `FUZZ` (drive) | `OCTAV` (octave) | `CABLP` (cab LP) |
 | **FX** (2×) | `FX-B` | `CHOR` (chorus) | `DELAY` (echo) | `HALL` (reverb) | `SHIMR` (shimmer) |
 | **FX** (3×) | `GTR+` | `GTR` (6 models) | `REVM` (3 rev modes) | `TRMD` (trem dep) | `TRMR` (trem rate) |
@@ -13,7 +13,7 @@
 | **ENV** | `ENV` | `ATK` | `DEC` | `SUS` | `REL` |
 | **LFO** | `LFO` | `RATE` | `DEPTH` | `OP2` (Mod/Car) | `WOBBL` (tape) |
 | **EDIT** | `EDIT` | `DETUN` | `OP2RT` (ratio) | `OP3LV` | `OP4FB` |
-| **SEQ** (1×) | `SEQ` | `BPM` | `SONG` (P1–12/#) | `DRUMS` | `KIT` (8 kits: `KIT/TAPE/TAMB/SUBM/ROOM/BRNZ/SLAM/THDR`) |
+| **SEQ** (1×) | `SEQ` | `BPM` | `SONG` (P1–12/#) | `GROOV` (`AUTO/DRIV/HALF/MOTR/BAGY/TOMS/BLST/BALD`) | `FILLS` (`PHRS/OFF/4BAR/BUSY`) |
 | **SEQ** (2×) | `SEQ2` | `SLOT` (`S1–S8`) | `LLVL` (lead vol) | `LOCT` (octave) | `LVOC` (`OOH/AAH/CHR/ANG/HUM/DSK/VEL/SGH`) |
 | **SEQ** (3×) | `SONG` | `MODE` (SLOT/CHN/SEC) | `BAND` (SOLO/BAND) | `CHN+` (add/pop) | `CLR` (reset) |
 | **SEQ** (4×) | `SMAP` | `INTR` (`S1–S8`/AUTO) | `VRSE` (`S1–S8`/AUTO) | `WALL` (`S1–S8`/AUTO) | `HAZE` (`S1–S8`/AUTO) |
