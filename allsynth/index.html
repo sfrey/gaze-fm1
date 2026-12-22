@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>All Synth</title>
+<meta name="description" content="A web synthesizer with 24 kinds of synthesis, 100 sounds, written and self-composing songs, and a guard for your ears and speakers.">
+<meta name="theme-color" content="#b5122b">
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+<a class="skip" href="#play-surface">Skip to the playing area</a>
+<header class="bar">
+  <h1>All Synth</h1>
+  <button type="button" id="song-play" class="go"><span class="ic" aria-hidden="true"></span><span id="song-play-text">Play song</span></button>
+  <button type="button" id="panic">Stop all sound</button>
+  <label class="vol" for="volume"><span>Volume</span><input type="range" id="volume" min="0" max="100" value="55"></label>
+  <div class="bar-end">
+    <button type="button" id="open-settings" aria-haspopup="dialog">Settings</button>
+    <button type="button" id="open-help" aria-haspopup="dialog">Help</button>
+  </div>
+</header>
+
+<section class="stage" aria-labelledby="t-stage">
+  <h2 id="t-stage" class="vh">What you are hearing</h2>
+  <canvas id="wave" aria-hidden="true"></canvas>
+  <div class="caption">
+    <p id="cap-main">Press a key, or press Play song.</p>
+    <p id="cap-more"></p>
+  </div>
+  <ul id="lamps" class="lamps" aria-label="Parts of the song"></ul>
+</section>
+
+<nav class="tabs" aria-label="Panels"><div role="tablist" aria-label="Panels">
+  <button type="button" role="tab" id="tab-sound" aria-controls="p-sound" aria-selected="true">Sound</button>
+  <button type="button" role="tab" id="tab-songs" aria-controls="p-songs" aria-selected="false" tabindex="-1">Songs</button>
+  <button type="button" role="tab" id="tab-keep" aria-controls="p-keep" aria-selected="false" tabindex="-1">Record</button>
+</div></nav>
+
+<main>
+  <section class="panel" id="p-sound" aria-labelledby="t-sound">
+    <h2 id="t-sound">Sound</h2>
+    <div class="toprow"><div class="pick">
+      <label for="sound" class="vh">Choose a sound</label>
+      <div class="join"><button type="button" id="sound-prev" aria-label="Previous sound">◀</button><select id="sound"></select><button type="button" id="sound-next" aria-label="Next sound">▶</button></div>
+    </div>
+    <div class="btns">
+      <button type="button" id="surprise">Surprise me</button>
+      <button type="button" id="undo" disabled>Undo</button>
+      <button type="button" id="hear">Hear it</button>
+    </div></div>
+    <div id="macros" class="macros six"></div>
+    <div class="two">
+      <div><label for="engine">Kind of synthesis</label><select id="engine"></select></div>
+      <div><label for="kind">Version</label><select id="kind"></select></div>
+    </div>
+    <p id="engine-what" class="note"></p>
+    <details id="d-fine"><summary>Fine tuning</summary><div id="fine" class="macros"></div><div class="btns"><button type="button" id="reset-sound">Put this sound back as it was</button></div></details>
+    <details id="d-blend"><summary>Blend in a second sound</summary>
+      <div class="macros"><div class="ctl"><label for="layer">Second sound</label><select id="layer"></select></div><div id="layer-mix-box"></div></div>
+    </details>
+    <details id="d-own"><summary>Use your own sound</summary>
+      <p class="note">Record up to eight seconds, or open a sound file. It is tuned to the keys and never leaves this device.</p>
+      <div class="btns"><button type="button" id="mic">Record with the microphone</button><label class="filebtn" for="file"><span>Open a sound file</span><input type="file" id="file" accept="audio/*"></label></div>
+      <p id="own-state" class="note" role="status"></p>
+    </details>
+  </section>
+
+  <section class="panel" id="p-songs" aria-labelledby="t-songs">
+    <h2 id="t-songs">Songs</h2>
+    <div class="pick">
+      <label for="song" class="vh">Choose a song</label>
+      <div class="join"><button type="button" id="song-prev" aria-label="Previous song">◀</button><select id="song"></select><button type="button" id="song-next" aria-label="Next song">▶</button></div>
+    </div>
+    <p id="song-now" class="note"></p>
+    <p id="song-what" class="note"></p>
+    <div class="btns">
+      <button type="button" id="song-play2">Play song</button>
+      <button type="button" id="song-new">Compose a new one</button>
+      <button type="button" id="song-any">Any style</button>
+    </div>
+    <div id="song-ctl" class="macros"></div>
+    <div class="two">
+      <div><label for="song-len">How long</label><select id="song-len"><option value="0">Keeps going until I stop it</option><option value="2">About 2 minutes</option><option value="4">About 4 minutes</option><option value="8">About 8 minutes</option></select></div>
+      <div><label for="song-after">When it ends</label><select id="song-after"><option value="stop">Stop</option><option value="next">Play the next song</option><option value="again">Play it again</option></select></div>
+    </div>
+    <h3>The band</h3>
+    <p class="note" id="band-empty">Start a song to see its parts. You can silence any of them and play that part yourself.</p>
+    <ul id="band" class="band"></ul>
+  </section>
+
+  <section class="panel" id="p-keep" aria-labelledby="t-keep">
+    <h2 id="t-keep">Record and save</h2>
+    <h3>Record what you hear</h3>
+    <div class="btns">
+      <button type="button" id="rec" aria-pressed="false"><span class="dot" aria-hidden="true"></span><span id="rec-text">Record</span></button>
+      <label class="inline" for="rec-fmt">as <select id="rec-fmt"><option value="mp3">MP3, small</option><option value="wav">WAV, best quality</option></select></label>
+    </div>
+    <p id="rec-state" class="note" role="status"></p>
+    <div id="takes"></div>
+    <h3>Keep a sound or a song</h3>
+    <div class="save"><label for="save-name">Name</label><input type="text" id="save-name" maxlength="40" autocomplete="off"><div class="btns"><button type="button" id="save-sound">Keep this sound</button><button type="button" id="save-song">Keep this song</button></div></div>
+    <ul id="kept" class="kept"></ul>
+    <h3>Share</h3>
+    <p class="note">A code holds a whole sound or song. Anyone can open it in All Synth and hear the same thing.</p>
+    <div class="btns"><button type="button" id="copy-sound">Copy sound code</button><button type="button" id="copy-song">Copy song code</button></div>
+    <div class="save"><label for="code">Open a code</label><input type="text" id="code" autocomplete="off" spellcheck="false" autocapitalize="off"><div class="btns"><button type="button" id="open-code">Open</button></div></div>
+    <p id="code-state" class="note" role="status"></p>
+  </section>
+</main>
+
+<section class="play" id="play-surface" tabindex="-1" aria-labelledby="t-play">
+  <h2 id="t-play" class="vh">Play</h2>
+  <div class="playbar">
+    <label for="surface" class="vh">Play with</label>
+    <select id="surface"><option value="keys">Keys</option><option value="chords">Chord buttons</option><option value="glide">Glide pad</option><option value="drums">Drum pads</option><option value="one">One button</option></select>
+    <div class="oct" role="group" aria-label="Octave"><button type="button" id="oct-down" aria-label="Octave down">−</button><output id="oct">C4</output><button type="button" id="oct-up" aria-label="Octave up">+</button></div>
+    <button type="button" id="right" class="tog" aria-pressed="false">Only right notes</button>
+    <button type="button" id="hold" class="tog" aria-pressed="false">Hold notes</button>
+    <label class="inline" for="arp"><span>Arpeggio</span><select id="arp"><option value="off">Off</option><option value="up">Up</option><option value="down">Down</option><option value="updown">Up and down</option><option value="random">Random</option><option value="order">As played</option><option value="chord">Repeat chord</option></select></label>
+    <button type="button" id="loop" class="tog" aria-pressed="false">Loop: record</button>
+    <button type="button" id="unloop" disabled>Clear loop</button>
+    <span class="keysel"><label class="inline" for="root"><span>Key</span><select id="root"></select></label><label for="scale" class="vh">Scale</label><select id="scale"></select></span>
+  </div>
+  <div id="surf" class="surf"></div>
+</section>
+
+<p id="say" class="vh" role="status" aria-live="polite"></p>
+<div id="toast" class="toast" hidden></div>
+
+<dialog id="settings" aria-labelledby="t-set">
+  <form method="dialog"><div class="dhead"><h2 id="t-set">Settings</h2><button type="submit">Close</button></div></form>
+  <h3>Hearing and speakers</h3>
+  <p class="note">A guard is always on: it limits peaks, softens harsh treble, removes rumble and evens out loud passages. All Synth cannot know how loud your speakers or headphones are, so start low and turn up slowly.</p>
+  <div class="macros">
+    <div class="ctl"><label for="guard">Guard strength</label><select id="guard"><option value="standard">Standard</option><option value="gentle">Gentle: quieter, for sensitive ears and children</option></select></div>
+    <div class="ctl"><label for="balance">Balance</label><input type="range" id="balance" min="-100" max="100" value="0" step="10"></div>
+  </div>
+  <label class="chk"><input type="checkbox" id="small"> Small speaker or phone: hold back deep bass</label>
+  <label class="chk"><input type="checkbox" id="mono"> Mono: the same sound in both ears</label>
+  <label class="chk"><input type="checkbox" id="rest" checked> Suggest a rest after an hour of sound</label>
+  <p class="note" id="heard"></p>
+  <h3>Seeing and feeling</h3>
+  <div class="macros">
+    <div class="ctl"><label for="theme">Colours</label><select id="theme"><option value="auto">Follow this device</option><option value="light">Light</option><option value="dark">Dark</option><option value="contrast">High contrast</option></select></div>
+    <div class="ctl"><label for="size">Size of everything</label><select id="size"><option value="100">Normal</option><option value="115">Larger</option><option value="135">Largest</option></select></div>
+  </div>
+  <label class="chk"><input type="checkbox" id="calm"> Less motion: no moving wave</label>
+  <label class="chk"><input type="checkbox" id="names" checked> Show note names on the keys</label>
+  <label class="chk"><input type="checkbox" id="buzz"> Vibrate on every beat, where the device can</label>
+  <label class="chk"><input type="checkbox" id="speak"> Tell my screen reader when a song changes section</label>
+  <h3>Playing</h3>
+  <label class="chk"><input type="checkbox" id="typing" checked> Computer keyboard plays notes (A to L and the row above, Z and X change octave)</label>
+  <label class="chk"><input type="checkbox" id="steady"> Every note equally loud, however I press</label>
+  <div class="macros"><div class="ctl"><label for="scan">Chord scanning speed, for the one-button player</label><select id="scan"><option value="3000">Slow: 3 seconds a chord</option><option value="2000">Medium: 2 seconds</option><option value="1200">Fast: 1.2 seconds</option></select></div></div>
+  <div class="btns"><button type="button" id="midi">Connect a MIDI keyboard</button></div>
+  <p id="midi-state" class="note" role="status"></p>
+</dialog>
+
+<dialog id="help" aria-labelledby="t-help">
+  <form method="dialog"><div class="dhead"><h2 id="t-help">Help</h2><button type="submit">Close</button></div></form>
+  <h3>Start here</h3>
+  <ol><li>Choose a song and press <b>Play song</b>. The Grand tour visits every kind of synthesis.</li><li>Choose a sound and play along. Turn on <b>Only right notes</b> and nothing you press can clash.</li><li>Move the six sliders. They mean the same thing for every sound.</li></ol>
+  <h3>The six sliders</h3>
+  <dl id="help-macros"></dl>
+  <h3>Ways to play</h3>
+  <dl><dt>Keys</dt><dd>Touch, click, slide, or type. Lower down on a key is louder.</dd><dt>Chord buttons</dt><dd>Eight chords that belong together in the current key.</dd><dt>Glide pad</dt><dd>Left to right is pitch, bottom to top is brightness.</dd><dt>Drum pads</dt><dd>Twelve drums, whatever sound is on the keys.</dd><dt>One button</dt><dd>Each press plays the next note of a tune, or the chord that is lit. It works with one switch, one finger or the space bar.</dd></dl>
+  <h3>Computer keyboard</h3>
+  <dl><dt>A W S E D F T G Y H U J K O L P</dt><dd>Play notes, laid out like piano keys</dd><dt>Z and X</dt><dd>Octave down and up</dd><dt>1 to 8</dt><dd>Play the eight chords</dd><dt>Escape</dt><dd>Stop all sound at once</dd><dt>Tab, arrows, Space</dt><dd>Reach and use every control. In the playing area, arrows move between keys and Space plays.</dd></dl>
+  <p class="note">The letter and number keys can be turned off in Settings.</p>
+  <h3>Your hearing</h3>
+  <p>The World Health Organization suggests staying under an average of 80 decibels for 40 hours a week, or 75 for children. A page cannot measure decibels at your ear. If you must raise your voice over the sound, turn it down. Ringing or dullness afterwards means it was too loud.</p>
+  <h3>About</h3>
+  <p>Every sound here is calculated on your device as you play; there are no recordings and nothing is sent anywhere. Type: Atkinson Hyperlegible Next by the Braille Institute (OFL). MP3 encoder: lamejs (LGPL).</p>
+</dialog>
+
+<script src="src/dsp.js"></script>
+<script src="src/engines.js"></script>
+<script src="src/effects.js"></script>
+<script src="src/synth.js"></script>
+<script src="src/presets.js"></script>
+<script src="src/levels.js"></script>
+<script src="src/levels-fn.js"></script>
+<script src="src/music.js"></script>
+<script src="src/pieces.js"></script>
+<script src="src/report.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/surface.js"></script>
+<script src="src/app.js"></script>
+</body>
+</html>
