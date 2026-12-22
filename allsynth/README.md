@@ -39,6 +39,10 @@ Native controls with names, full keyboard use, screen reader announcements, one-
     node tests/levels.js              # after changing a sound: measures loudness again, rewrites src/levels.js
     node tests/tune.js                # after changing the pipe models: rewrites their tuning table
 
+## The FM-1 trial
+
+`fm1/` is a small firmware sibling of this page for the M-VAVE FM-1, under its own licence (GPL-3.0-only). See `fm1/README.md`.
+
 ## Licences
 
-The code follows this repository's `LICENSE`. `vendor/` holds the Atkinson Hyperlegible Next font (SIL OFL 1.1) and lamejs (see `vendor/LAME-LICENSE.txt`). The written pieces are traditional or in the public domain, except those made for All Synth.
+Except for `fm1/`, the code follows this repository's `LICENSE`. `vendor/` holds the Atkinson Hyperlegible Next font (SIL OFL 1.1) and lamejs (see `vendor/LAME-LICENSE.txt`). The written pieces are traditional or in the public domain, except those made for All Synth.

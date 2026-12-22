@@ -218,8 +218,8 @@ static as_voice_t *as_note_on(uint32_t part, uint32_t note, uint32_t vel, uint32
         if (u->next) continue;                  /* (already on its way to another note) */
         if (part == P_LIVE && u->part == P_LIVE && u->held && u->key == note) { v = u; best = 0; continue; }
         s = u->stage == V_REL ? (uint32_t)as_clamp(as_abs(u->amp), 0, 32767)
-          : u->part != P_LIVE ? 0x10000u + ((u->born - as_clock) & 0xFFFFFFu)
-          : 0x2000000u + ((u->born - as_clock) & 0xFFFFFFu);
+          : u->part != P_LIVE ? (1u << 16) + ((u->born - as_clock) & 0xFFFFFFu)
+          : (1u << 25) + ((u->born - as_clock) & 0xFFFFFFu);
         if (u->kind == K_DRUMS) s = (uint32_t)as_clamp(u->amp, 0, 32767);
         if (s < best) { best = s; v = u; }
     }
@@ -641,10 +641,25 @@ static void as_guard(int32_t *out)
     as_turned = (uint32_t)(100 - (int32_t)((((int64_t)g1 * as_g_lvl >> 15) * gh >> 15) * 100 >> 15));
 }
 
+/* more voices sounding than there is time for: the quietest fades out in 1.5 ms (one a block) */
+static void as_shed(void)
+{
+    as_voice_t *q = 0;
+    uint32_t i, on = 0;
+    for (i = 0; i < AS_NV; i++) {
+        as_voice_t *v = &as_v[i];
+        if (v->stage == V_OFF || v->fade || v->next) continue;
+        on++;
+        if (v->age > 8u && (!q || v->amp < q->amp)) q = v;
+    }
+    if (on > as_cap && q) { q->stage = V_REL; q->held = 0; q->off = 0; q->fade = 4; }
+}
+
 static void as_block(int32_t *out)              /* 16 stereo frames, everything */
 {
     uint32_t i, on = 0;
     for (i = 0; i < AS_BLK; i++) as_mixl[i] = as_mixr[i] = as_sendc[i] = as_sends[i] = 0;
+    as_shed();
     for (i = 0; i < AS_NV; i++) { as_voice_render(i); on += as_v[i].stage != V_OFF; }
     as_active = on;
     as_chorus();

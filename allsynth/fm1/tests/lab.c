@@ -119,6 +119,12 @@ int main(int argc, char **argv)
         printf("seed %s: %.1f dB loudest, peak %.1f dB\n", argv[2], lab_loudest(), db(lab_peak / 32768.0));
         return 0;
     }
+    /* the governor: twelve held notes, then time for five only */
+    lab_reset(); as_part[P_LIVE] = AS_PRESETS[0].p;
+    for (i = 0; i < AS_NV; i++) as_note_on(P_LIVE, 40u + 3u * i, 100, 0);
+    lab_run(0.3, 0); k = as_active; as_cap = AS_CAP_MIN; lab_run(0.1, 0);
+    sprintf(s, "(%u, then %u)", (unsigned)k, (unsigned)as_active);
+    ok(k == AS_NV && as_active == AS_CAP_MIN, "short of time: voices are let go", s);
     /* tuning: one sound of each pitched kind, four notes */
     {
         static const as_patch_t P[5] = {{K_ANALOG, 60, 70, 0, 90, 0, 0, 0, 127, 64, 0}, {K_FM, 4, 30, 0, 90, 0, 0, 0, 127, 64, 0}, {K_PLUCK, 60, 70, 0, 127, 0, 0, 0, 0, 64, 0}, {K_MODAL, 10, 60, 0, 127, 0, 0, 0, 0, 64, 0}, {K_VOICE, 60, 60, 0, 90, 0, 0, 0, 127, 64, 0}};

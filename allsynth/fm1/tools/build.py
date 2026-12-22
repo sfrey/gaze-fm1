@@ -55,7 +55,7 @@ SDK_SHA256 = {
 }
 
 BOARD = "fm1"                       # fm1 (default) or smk37: BOARD env or --board
-IDENTITY = "846"                    # the three digits after "FM-1_". Avoid 079-799 (FM-1+VA), 839 (Valvette), 853, 867 (6 Snowflake 7) and the 9xx families
+IDENTITY = "848"                    # the three digits after "FM-1_". Avoid 079-799 (FM-1+VA), 839 (Valvette), 846 (QC-33), 853, 867 (6 Snowflake 7) and the 9xx families
 BOARD_PREFIX = {"fm1": "FM-1_", "smk37": "SMK-37 Pro_"}   # identity: prefix + IDENTITY
 BOARD_DEFS = {"fm1": [], "smk37": ["-DBOARD_SMK37=1"]}
 MODELS = {"pro": "SMK-37 Pro", "elite": "SMK-37 Elite", "mke": "MKE-P37"}   # smk37: one keyboard, three names
