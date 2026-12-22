@@ -13,12 +13,12 @@
 <a class="skip" href="#play-surface">Skip to the playing area</a>
 <header class="bar">
   <h1>All Synth</h1>
-  <button type="button" id="song-play" class="go"><span class="ic" aria-hidden="true"></span><span id="song-play-text">Play song</span></button>
-  <button type="button" id="panic">Stop all sound</button>
+  <button type="button" id="song-play" class="go"><span class="ic" aria-hidden="true"></span><span><span id="song-play-text">Play</span><span class="wide"> song</span></span></button>
+  <button type="button" id="panic"><span>Stop all<span class="wide"> sound</span></span></button>
   <label class="vol" for="volume"><span>Volume</span><input type="range" id="volume" min="0" max="100" value="55"></label>
   <div class="bar-end">
-    <button type="button" id="open-settings" aria-haspopup="dialog">Settings</button>
-    <button type="button" id="open-help" aria-haspopup="dialog">Help</button>
+    <button type="button" id="open-settings" aria-haspopup="dialog"><span class="wide">Settings</span><svg class="thin" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h8m6 0h4M3 17h4m6 0h8"/><circle cx="14" cy="7" r="3"/><circle cx="10" cy="17" r="3"/></svg></button>
+    <button type="button" id="open-help" aria-haspopup="dialog"><span class="wide">Help</span><span class="thin" aria-hidden="true">?</span></button>
   </div>
 </header>
 
@@ -113,6 +113,7 @@
 <section class="play" id="play-surface" tabindex="-1" aria-labelledby="t-play">
   <h2 id="t-play" class="vh">Play</h2>
   <div class="playbar">
+    <button type="button" id="tuck" aria-controls="surf" aria-expanded="true">Hide keys</button>
     <label for="surface" class="vh">Play with</label>
     <select id="surface"><option value="keys">Keys</option><option value="chords">Chord buttons</option><option value="glide">Glide pad</option><option value="drums">Drum pads</option><option value="one">One button</option></select>
     <div class="oct" role="group" aria-label="Octave"><button type="button" id="oct-down" aria-label="Octave down">−</button><output id="oct">C4</output><button type="button" id="oct-up" aria-label="Octave up">+</button></div>
