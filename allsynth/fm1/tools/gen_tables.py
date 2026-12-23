@@ -17,6 +17,48 @@ def table(ctype, name, vals, note, per=12):
     return f"/* {note} */\nstatic const {ctype} {name}[{len(vals)}] = {{\n{rows}\n}};\n"
 
 
+WT_FRAMES, WT_LEVELS, WT_LEN = 16, 5, 256
+
+
+def wavetable():
+    """Sixteen waves to travel through, each at five levels of detail (64, 32, 16, 8, 4 harmonics) for low to high notes."""
+    def amps(f):
+        def vowel(h, peaks):                    # a wave with bumps, as a mouth makes
+            return sum(math.exp(-((h - c) / w) ** 2) for c, w in peaks) / h ** 0.5
+        a = []
+        for h in range(1, 65):
+            x = [
+                1.0 if h == 1 else 0.0,                                             # a pure wave
+                {1: 1, 2: .5, 3: .25, 4: .12}.get(h, 0),
+                {1: 1, 2: .8, 3: .5, 4: .6, 6: .4, 8: .4}.get(h, 0),                # organ pipes
+                {1: .7, 3: .8, 4: .3, 6: .5, 8: .6, 12: .4, 16: .3}.get(h, 0),
+                1 / h ** 1.6,                                                       # filling up to a saw
+                1 / h,
+                1 / h if h % 2 else 0.12 / h,                                       # hollow
+                1 / h ** .7 if h % 2 else 0,
+                vowel(h, [(1, .8), (5, 1.5)]),                                      # mouths
+                vowel(h, [(1, .8), (9, 2), (13, 1.5)]),
+                vowel(h, [(2, 1), (17, 3), (26, 3)]),
+                abs(math.sin(math.pi * h * .13)) / h ** .8,                        # thin pulses
+                abs(math.sin(math.pi * h * .06)) / h ** .6,
+                {1: 1, 5: .7, 7: .5, 11: .5, 13: .4, 19: .35, 23: .3, 31: .2}.get(h, 0),   # glassy
+                {1: 1, 2: .2, 9: .6, 10: .6, 20: .4, 21: .4, 33: .3, 34: .3}.get(h, 0),
+                (1 if h in (1, 2, 3, 5, 8, 13, 21, 34, 55) else .05) / h ** .4,     # wiry
+            ]
+            a.append(x[f])
+        return a
+    out = []
+    for lv in range(WT_LEVELS):
+        top = 64 >> lv
+        for f in range(WT_FRAMES):
+            a = amps(f)
+            full = math.sqrt(sum(x * x for x in a) / 2)
+            w = [sum(a[h - 1] * math.sin(2 * math.pi * h * i / WT_LEN + (h * h * .7 if f > 7 else 0)) for h in range(1, top + 1)) for i in range(WT_LEN)]
+            g = min(6500 / full, 32000 / max(1e-9, max(abs(x) for x in w)))
+            out += [round(x * g) for x in w]
+    return out
+
+
 def main():
     sine = [round(32767 * math.sin(2 * math.pi * i / 1024)) for i in range(1025)]
     inc = [round(440.0 * 2 ** ((n - 69) / 12) * 2 ** 32 / FS) for n in range(128)]
@@ -32,6 +74,8 @@ def main():
         table("uint32_t", "AS_FINE", [f"{v}u" for v in fine], "2^(i / 768), Q16: the 64 steps of a semitone"),
         table("uint16_t", "AS_DECAY", decay, "what is left after one block of 16 frames, Q16, for 64 time constants from 2 ms to 20 s"),
         table("uint16_t", "AS_CUT", cut, "the filters' f = 2 sin(pi fc / 44100), Q14, with fc given as a MIDI note"),
+        f"#define AS_WT_FRAMES {WT_FRAMES}u\n#define AS_WT_LEN {WT_LEN}u\n",
+        table("int16_t", "AS_WT", wavetable(), "the wavetable: [level of detail][wave][256]", 24),
     ]
     OUT.write_text("\n".join(parts))
     print(OUT)

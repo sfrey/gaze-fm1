@@ -1,24 +1,55 @@
-# the trial's screens: a sound, a drum, the knob pages, the song, the processor page
-300 keys 0x4880
-900 keys 0
-1000 shot
-1100 enc 2 9
-1200 btn 2
-1300 btn 13
-1500 keys 0x80
-4200 shot
-4300 keys 0
-4400 enc 6 16
-4500 btn 8
-4600 keys 0x200
-4700 keys 0
-4800 shot
-5000 btn 12
-5100 btn 7
-5300 shot
-5400 btn 13
-5480 shot
-6800 shot
-7000 btn 9
-11000 shot
-11500 end
+# every page: the song at power-on, a sound, each knob page, the arpeggio, the sequence, saving, the processor test
+400 shot
+700 keys 0x4880
+1000 keys 0
+1050 enc 6 8
+1300 shot
+1400 btn 2
+1700 shot
+1800 btn 2
+1850 enc 2 2
+1900 enc 4 8
+2100 shot
+2200 btn 4
+2250 enc 5 5
+2400 shot
+2500 btn 5
+2550 enc 4 4
+2700 shot
+2800 btn 10
+2900 keys 0x91
+4000 shot
+4100 keys 0
+4200 btn 10
+4300 btn 11
+4400 btn 13
+4500 keys 0x1
+4600 keys 0
+4700 btn 3
+4800 keys 0x90
+4900 keys 0
+5000 shot
+5100 btn 13
+5900 shot
+6000 btn 11
+6050 btn 9
+6200 shot
+6300 btn 9
+6700 shot
+6800 btn 7
+6900 btn 13
+7000 shot
+18500 shot
+18600 btn 8
+18700 btn 12
+18900 shot
+19400 btndown 1
+20050 shot
+20400 shot
+20500 btnup 1
+21600 btndown 1
+21690 btnup 1
+21760 shot
+21770 keys 1
+21790 keys 0
+22000 end

@@ -1,6 +1,6 @@
-# All Synth for the FM-1 (trial)
+# All Synth for the FM-1 (trial, version 0.2)
 
-A small sibling of the All Synth web page for the M-VAVE FM-1: six kinds of synthesis, 24 sounds, a chorus, a hall and one style of generative song. This trial is for finding out how much fits the FM-1's processor. **It has not run on a real FM-1 yet.**
+A small sibling of the All Synth web page for the M-VAVE FM-1: ten kinds of synthesis, 40 sounds and room for 16 of your own, four effects, four spaces, eight styles of generative song, an arpeggiator and a step sequencer. **It has not run on a real FM-1 yet**, so nobody knows how much of it the FM-1's processor can play at once.
 
 ## Before you install
 
@@ -20,26 +20,38 @@ Its identity is `FM-1_848`. No other FM-1 firmware found on GitHub in December 2
 
 ## Controls
 
+A new song begins at power-on. **For another new song, hold OCT+ until "A NEW SONG" shows** (about 0.7 seconds). REC does the same, except on the SEQ and processor pages. PLAY stops the song and starts it again.
+
 | Control | What it does |
 | --- | --- |
-| PRESETS | chooses one of 24 sounds |
+| PRESETS | chooses a sound: 40 built in, then your own |
 | ALGORITHM | chooses the kind of synthesis |
-| Knobs 1 to 4 | Shape, Tone, Move, Length |
-| FX, then knobs 1 to 4 | Effect, Space, Speed, Song level (HOME goes back) |
-| SELECT | the song's speed |
-| PLAY | starts and stops the song; play along on the keys |
-| REC | a new song |
+| SELECT | the speed |
+| OCT− / OCT+ (tap) | lower and higher |
 | SEL | a surprise sound |
 | EDIT | undoes your changes to the sound |
-| OCT− / OCT+ | lower and higher |
-| SAVE | keeps the sound for the next power-on |
-| GLO | the processor page; REC there runs the processor test |
+| Knobs 1 to 4 | what the screen says, see below |
 
-ENV, LFO, ARP and SEQ do nothing in this trial.
+| Page button | Knob 1 | Knob 2 | Knob 3 | Knob 4 |
+| --- | --- | --- | --- | --- |
+| HOME | Shape | Tone | Move | Length |
+| FX | Effect amount | Space amount | Speed | Song level |
+| FX again | Effect: chorus, echo, drive, crush | Space: room, plate, hall, cave | Song style, or ANY | Start: SONG or QUIET at power-on |
+| ENV | Attack | Decay | Sustain | Release |
+| LFO | Speed | Depth | Moves: auto, pitch, tone, loudness, shape | Wave: smooth, square, fall, random |
+| ARP | Order: off, up, down, up-down, random, chord | Speed | Octaves | Hold |
+| SEQ | Speed | Gate (note length) | Change (how often a step varies) | Key |
+
+- **ARP** opens its page and turns the arpeggiator on. Press it again to turn it off or on.
+- **SEQ** opens its page. Press REC there and play up to 16 steps, one key at a time. Keys pressed together share a step, and SEL adds a rest. REC ends the recording and the sequence plays. SEQ then stops and starts it. It keeps the sound you recorded it with, so you can play another sound over it.
+- **SAVE** asks where to keep the sound. PRESETS picks one of 16 places and SAVE again keeps it. This also keeps your settings and the sequence for the next power-on. The sound pauses briefly while it saves.
+- The song styles are Cafe, Dawn, Club, Arcade, Pulses, Waltz, Dub and Neon.
+
+Installing 0.2 over 0.1 starts with fresh settings.
 
 ## The processor test
 
-Press **GLO**, then **REC**. It is silent for about six seconds, then lists what one voice of each kind, the chorus, the hall and the guard cost, in percent. The page before the test shows the load now, the highest load, and how often the sound was late. If time runs short, the firmware lets the quietest voices go (12 down to 5).
+Press **GLO**, then **REC**. It is silent for about ten seconds, then lists in percent what one voice of each kind, the chorus, the echo, the space and the guard cost. The page before the test shows the load now, the highest load, and how often the sound was late. If time runs short, the firmware lets the quietest voices go (from 12 down to 5, or to 2 if it is still late).
 
 ## Safety
 
@@ -52,7 +64,7 @@ Every sound goes through a guard that removes rumble, turns down harsh treble an
     sh build.sh                      # build/allsynth-fm1.fwsc
     sh tests/run_tests.sh
 
-The sound is `firmware/src/as_dsp.h`, the song `as_song.h`, the sounds `as_presets.h`, the screens and controls `allsynth.c`. `tools/gen_tables.py` writes `as_tables.h`. The rest is the platform; see `docs/API.md` and `docs/RULES.md`.
+The sound is `firmware/src/as_dsp.h`, the songs, arpeggiator and sequencer `as_song.h`, the sounds `as_presets.h`, the screens and controls `allsynth.c`. `tools/gen_tables.py` writes `as_tables.h`. The rest is the platform; see `docs/API.md` and `docs/RULES.md`.
 
 ## Licences and credits
 

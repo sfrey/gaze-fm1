@@ -14,7 +14,10 @@ fail=0
 run() { echo "== $1"; shift; "$@" || fail=1; }
 
 cc -O2 -Wall -Wno-unused-function $F -o "$OUT/lab" tests/lab.c -lm
-run "the sound lab: tuning, loudness, the guard, random sounds, songs" "$OUT/lab" check
+for w in sounds songs play; do "$OUT/lab" $w > "$OUT/lab_$w.txt" 2>&1 & done
+wait
+run "the sound lab: tuning, loudness, the guard, random sounds, songs, arpeggio, sequence, effects" cat "$OUT/lab_sounds.txt" "$OUT/lab_songs.txt" "$OUT/lab_play.txt"
+[ "$(cat "$OUT"/lab_sounds.txt "$OUT"/lab_songs.txt "$OUT"/lab_play.txt | grep -c "^all passed")" = 3 ] || fail=1
 run "the app on the host: screens and sound" sh tests/run_host.sh tests/scripts/tour.txt
 $CC -o "$OUT/test_fm1_live" tests/test_fm1_live.c
 run "FM-1 Live framing" "$OUT/test_fm1_live"

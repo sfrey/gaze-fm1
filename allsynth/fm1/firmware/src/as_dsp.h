@@ -1,9 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* All Synth's sound engine for the FM-1: six kinds of synthesis, one effect, one space, and a guard for ears and
- * speakers. Integers only (Q15 levels, 32-bit phases), rendered in blocks of 16 frames inside app_audio().
+/* All Synth's sound engine for the FM-1: ten kinds of synthesis, four effects, four spaces, and a guard for ears
+ * and speakers. Integers only (Q15 levels, 32-bit phases), rendered in blocks of 16 frames inside app_audio().
  *
- *   voices   AS_NV voices; any voice can play any kind. Each part (your keys, and the song's four) has a patch
- *   effect   a stereo chorus     space   a hall (four crossed delay lines)
+ *   voices   AS_NV voices; any voice can play any kind. Each part (your keys, your sequence, the song's four) has a patch
+ *   effects  chorus and echo (shared by all parts), drive and crush (in each voice)
+ *   space    a room, a plate, a hall or a cave (four crossed delay lines)
  *   guard    rumble and offset out, harsh treble turned down, steady loudness evened, every peak held under -3 dBFS
  *
  * The four sound knobs mean the same in every kind: SHAPE the character, TONE dark to bright, MOVE how much it
@@ -22,8 +23,11 @@
 #define AS_KS 2048u                             /* a plucked string's delay line, frames */
 #define AS_VPEAK 7000                           /* a voice's usual peak, before the mix */
 
-enum { K_ANALOG, K_FM, K_PLUCK, K_MODAL, K_VOICE, K_DRUMS, K_COUNT };
-enum { P_LIVE, P_BASS, P_CHORDS, P_TUNE, P_DRUMS, P_COUNT };
+enum { K_ANALOG, K_SUPER, K_CHIP, K_WAVE, K_FM, K_PLUCK, K_BOWED, K_MODAL, K_VOICE, K_DRUMS, K_COUNT };
+enum { P_LIVE, P_BASS, P_CHORDS, P_TUNE, P_DRUMS, P_SEQ, P_COUNT };
+enum { FX_CHORUS, FX_ECHO, FX_DRIVE, FX_CRUSH, FX_COUNT };
+enum { LFO_AUTO, LFO_PITCH, LFO_TONE, LFO_LOUD, LFO_SHAPE, LFO_COUNT };      /* what the slow wave moves; AUTO: what suits the kind */
+enum { LW_SMOOTH, LW_SQUARE, LW_FALL, LW_RANDOM, LW_COUNT };
 
 typedef struct {
     uint8_t kind, shape, tone, move, len;       /* 0..127 each (kind: K_...) */
@@ -31,6 +35,9 @@ typedef struct {
     uint8_t atk, sus;                           /* attack time; the level a held note keeps (0: it dies away) */
     uint8_t level;                              /* 64 = as made */
     int8_t oct;
+    int8_t rel;                                 /* the release: 0 goes with len; -64 shorter .. 63 longer */
+    int8_t lfo_rate;                            /* 0 as made (~4.5 Hz); -64 .. 63: three octaves slower .. faster */
+    uint8_t lfo_to, lfo_wave, fxk;              /* LFO_..., LW_..., FX_... */
 } as_patch_t;
 
 static as_patch_t as_part[P_COUNT];             /* (byte writes from the main loop; read once a block) */
@@ -100,6 +107,8 @@ typedef struct {
     uint32_t age, born, off;                    /* off: blocks until the song lets go (0: a key holds it) */
     int32_t vel, env, amp;                      /* env: the envelope; amp: the level at the end of the last block */
     uint32_t ph[6], lfo;
+    int32_t sh, hold;                           /* the slow wave's random step; the crusher's held sample */
+    uint8_t count;
     int32_t m[6];                               /* decays: FM's modulators, the modes, the drum's parts */
     as_svf_t f[3];
     uint32_t w;                                 /* the string: write place */
@@ -195,7 +204,10 @@ static void as_begin(as_voice_t *v, uint32_t part, uint32_t note, uint32_t vel)
     v->vel = 9000 + (int32_t)vel * 187;
     v->env = 0; v->amp = 0;
     v->lfo = (uint32_t)as_noise() << 15;
+    v->sh = as_noise(); v->hold = 0; v->count = 0;
+    if (p->lfo_to != LFO_AUTO) v->lfo = 0;       /* (a slow wave you set starts with the note) */
     v->ph[1] = (uint32_t)as_noise() << 14;       /* (two oscillators never start in step) */
+    if (v->kind == K_SUPER) for (i = 0; i < 5u; i++) v->ph[i] = (uint32_t)as_noise() << 16;
     if (v->kind == K_PLUCK) as_ks_fill(v, p, 0xFFFFFFFFu / (as_inc(n * 64) >> 8));
     if (v->kind == K_DRUMS) {
         v->drum = (uint8_t)(note % 12u);
@@ -278,6 +290,96 @@ static void as_r_analog(as_voice_t *v, const as_patch_t *p, uint32_t inc, int32_
     }
     v->ph[0] = a; v->ph[1] = b;
     (void)cents;
+}
+
+static void as_r_super(as_voice_t *v, const as_patch_t *p, uint32_t inc)    /* five saws, drifting apart with SHAPE */
+{
+    static const int8_t SP[5] = {0, -20, 23, -52, 57};
+    int32_t dt = (int32_t)(inc >> 16), rdt, i, k, cut, f, d = 15000 - p->tone * 36, side = 40 + p->shape;
+    uint32_t st[5];
+    if (dt < 1) dt = 1;
+    rdt = (1 << 30) / dt;
+    for (k = 0; k < 5; k++) st[k] = inc + (uint32_t)((int32_t)(inc >> 14) * SP[k] * (p->shape + 6) >> 6);   /* up to 12 cents either way */
+    cut = 52 + (p->tone * 76 >> 7) + ((int32_t)(v->note - 60) >> 2) + ((v->m[0] >> 8) * 14 >> 7) + ((as_sin(v->lfo >> 2) * p->move) >> 18);
+    f = AS_CUT[as_clamp(cut, 12, 127)];
+    v->m[0] = (int32_t)(((uint32_t)v->m[0] * AS_DECAY[14 + (p->len >> 2)]) >> 16);
+    for (i = 0; i < (int32_t)AS_BLK; i++) {
+        int32_t x = as_saw(v->ph[0], dt, rdt), y = 0;
+        v->ph[0] += st[0];
+        for (k = 1; k < 5; k++) { y += as_saw(v->ph[k], dt, rdt) >> 2; v->ph[k] += st[k]; }
+        as_svf(&v->f[0], (x >> 2) + (y * side >> 8), f, d);
+        as_buf[i] = v->f[0].lp;
+    }
+}
+
+static void as_r_chip(as_voice_t *v, const as_patch_t *p, uint32_t inc)     /* an old game's sound chip: a stepped triangle, pulses, a coin */
+{
+    uint32_t mode = (uint32_t)p->shape * 5u >> 7, a = v->ph[0], pw;
+    int32_t dt, rdt, i, f = AS_CUT[as_clamp(76 + (p->tone * 51 >> 7), 12, 127)];
+    if (mode == 4u && (v->age / 60u) & 1u) inc <<= 1;                      /* note and octave in turn, 46 times a second */
+    if (inc > 0x40000000u) inc >>= 1;
+    dt = (int32_t)(inc >> 16);
+    if (dt < 1) dt = 1;
+    rdt = (1 << 30) / dt;
+    pw = mode == 1u || mode == 4u ? 0x80000000u : mode == 2u ? 0x40000000u : 0x20000000u;
+    for (i = 0; i < (int32_t)AS_BLK; i++) {
+        int32_t x;
+        if (mode == 0u) {
+            uint32_t t = a >> 27;                                         /* 32 steps, as the original */
+            x = ((int32_t)(t < 16u ? t : 31u - t) * 2 - 15) * 1700;
+        } else x = (as_saw(a, dt, rdt) - as_saw(a + pw, dt, rdt)) * 5 >> 3;
+        as_svf(&v->f[0], x >> 1, f, 20000);
+        as_buf[i] = v->f[0].lp;
+        a += inc;
+    }
+    v->ph[0] = a;
+}
+
+static void as_r_wave(as_voice_t *v, const as_patch_t *p, uint32_t inc)     /* sixteen stored waves: SHAPE the place, MOVE travels through them */
+{
+    int32_t pos = p->shape * 30 + ((as_sin(v->lfo >> 3) * p->move) >> 14) + (((v->m[0] >> 7) * p->move) >> 5), i, t, f, cut;
+    uint32_t lv = inc < 1u << 24 ? 0u : inc < 1u << 25 ? 1u : inc < 1u << 26 ? 2u : inc < 1u << 27 ? 3u : 4u, a = v->ph[0];
+    const int16_t *w0, *w1;
+    pos = as_clamp(pos, 0, 15 * 256 - 1);
+    t = pos & 255;
+    w0 = AS_WT + (lv * AS_WT_FRAMES + (uint32_t)(pos >> 8)) * AS_WT_LEN;
+    w1 = w0 + AS_WT_LEN;
+    v->m[0] = (int32_t)(((uint32_t)v->m[0] * AS_DECAY[26 + (p->len >> 2)]) >> 16);
+    cut = 58 + (p->tone * 70 >> 7) + ((int32_t)(v->note - 60) >> 2);
+    f = AS_CUT[as_clamp(cut, 12, 127)];
+    for (i = 0; i < (int32_t)AS_BLK; i++) {
+        uint32_t k = a >> 24, n = (k + 1u) & 255u;
+        int32_t u = (int32_t)(a >> 16) & 255, x, y;
+        x = w0[k] + ((w0[n] - w0[k]) * u >> 8);
+        y = w1[k] + ((w1[n] - w1[k]) * u >> 8);
+        as_svf(&v->f[0], x + ((y - x) * t >> 8), f, 17000);
+        as_buf[i] = v->f[0].lp;
+        a += inc;
+    }
+    v->ph[0] = a;
+}
+
+static void as_r_bowed(as_voice_t *v, const as_patch_t *p, uint32_t inc)    /* the wave a bow makes, its rasp, and a wooden body */
+{
+    static const int16_t FQ[2] = {664, 1090};                             /* the body rings at 280 and 460 Hz (Q14) */
+    uint32_t a = v->ph[0], pw = 0x18000000u + ((uint32_t)(127 - p->shape) << 23);   /* SHAPE: where the bow is, from the fingerboard to the bridge */
+    int32_t dt = (int32_t)(inc >> 16), rdt, i, k, f, press, rasp = 10 + (p->shape >> 1);
+    if (dt < 1) dt = 1;
+    rdt = (1 << 30) / dt;
+    press = v->age < 260u ? 40 - (int32_t)v->age / 7 : 3;                 /* the bow bites, then settles */
+    f = AS_CUT[as_clamp(66 + (p->tone * 60 >> 7) + ((int32_t)(v->note - 60) >> 2) + ((as_sin(v->lfo) * p->move) >> 20), 12, 127)];
+    for (i = 0; i < (int32_t)AS_BLK; i++) {
+        int32_t s = as_saw(a, dt, rdt), x, y;
+        x = (s - (as_saw(a + pw, dt, rdt) >> 1)) >> 1;
+        x += (as_noise() * rasp >> 9) * ((int32_t)(a >> 24) < 64 ? press + 4 : press) >> 4;
+        as_svf(&v->f[0], x, f, 17000);
+        y = v->f[0].lp;
+        x = y >> 1;
+        for (k = 0; k < 2; k++) { as_svf(&v->f[1 + k], y >> 2, FQ[k], 2600); x += v->f[1 + k].bp >> 2; }
+        as_buf[i] = as_clamp(x, -60000, 60000);
+        a += inc;
+    }
+    v->ph[0] = a;
 }
 
 static void as_r_fm(as_voice_t *v, const as_patch_t *p, uint32_t inc)
@@ -424,19 +526,53 @@ static void as_r_drums(as_voice_t *v, const as_patch_t *p)
 }
 
 /* each kind's own loudness, so that they sit together (tests/lab.c "levels" measures it), Q8 */
-static const uint16_t AS_TRIM[K_COUNT] = {430, 256, 980, 130, 640, 240};
+static const uint16_t AS_TRIM[K_COUNT] = {430, 430, 300, 430, 256, 980, 430, 130, 640, 240};
 
-static int32_t as_mixl[AS_BLK], as_mixr[AS_BLK], as_sendc[AS_BLK], as_sends[AS_BLK];
+static int32_t as_mixl[AS_BLK], as_mixr[AS_BLK], as_sendc[AS_BLK], as_sende[AS_BLK], as_sends[AS_BLK];
+
+/* the two effects inside a voice. Both work at a voice's own level, so a chord stays clear */
+static void as_dirt(as_voice_t *v, const as_patch_t *p)
+{
+    int32_t trim = AS_TRIM[v->kind], back = 65536 / trim, i, fx = p->fx;
+    if (p->fxk == FX_DRIVE) {                    /* pushed into a soft edge, as a valve does */
+        int32_t a = 256 + fx * 18, b = (back * (256 - fx * 5 / 4)) >> 8;
+        for (i = 0; i < (int32_t)AS_BLK; i++) {
+            int32_t x = as_clamp((as_clamp(as_buf[i], -60000, 60000) >> 3) * trim >> 5, -120000, 120000);
+            x = as_clamp((x >> 3) * a >> 5, -32767, 32767);
+            x = (x * 3 >> 1) - (as_mulz(as_mulz(x, x), x) >> 1);
+            as_buf[i] = (x >> 2) * b >> 6;
+        }
+    } else {                                     /* fewer samples, coarser steps */
+        uint32_t n = 1u + (uint32_t)fx / 7u;
+        int32_t sh = 6 + fx / 18, half = 1 << (sh - 1);
+        for (i = 0; i < (int32_t)AS_BLK; i++) {
+            if (v->count == 0u) { v->hold = (int32_t)((uint32_t)((as_clamp(as_buf[i], -60000, 60000) + 65536 + half) >> sh) << sh) - 65536; v->count = (uint8_t)n; }
+            v->count--;
+            as_buf[i] = v->hold;
+        }
+    }
+}
+
+static int32_t as_lfo(as_voice_t *v, const as_patch_t *p)    /* the slow wave, one block on: Q15 */
+{
+    uint32_t was = v->lfo;
+    v->lfo += (as_inc(3840 + p->lfo_rate * 36) >> 2) - 370000u + (uint32_t)p->move * 4000u;
+    if (v->lfo < was) v->sh = as_noise();
+    return p->lfo_wave == LW_SMOOTH ? as_sin(v->lfo) : p->lfo_wave == LW_SQUARE ? (v->lfo >> 31 ? -32767 : 32767)
+         : p->lfo_wave == LW_FALL ? 32767 - (int32_t)(v->lfo >> 16) : v->sh;
+}
 
 static void as_voice_render(uint32_t vi)
 {
     as_voice_t *v = &as_v[vi];
-    const as_patch_t *p = &as_part[v->part];
-    int32_t amp0 = v->amp, amp1, da, i, pitch, cents = 0, rate, sc, ss, pl, pr;
+    const as_patch_t *p;
+    as_patch_t q;
+    int32_t amp0 = v->amp, amp1, da, i, pitch, cents = 0, rate, sc, se, ss, pl, pr, lfo, loud = 32767;
     if (v->stage == V_OFF) {
         if (v->next) as_begin(v, v->next_part, v->next_note, v->next_vel);
         else return;
     }
+    q = as_part[v->part]; p = &q;
     if (v->off && --v->off == 0u) { v->held = 0; if (v->kind != K_DRUMS) v->stage = V_REL; }
 
     /* the envelope, once a block; the level glides within it */
@@ -451,17 +587,26 @@ static void as_voice_render(uint32_t vi)
         int32_t s = p->kind == K_PLUCK || p->kind == K_MODAL ? 32000 : p->sus * 252;   /* (strings and bars die away by themselves) */
         v->env = s + (int32_t)(((uint32_t)as_clamp(v->env - s, 0, 32767) * AS_DECAY[24 + (p->len >> 2)]) >> 16);
     } else {
-        rate = AS_DECAY[(v->kind == K_MODAL ? 26 : 14) + (p->len >> 2)];
+        rate = AS_DECAY[as_clamp((v->kind == K_MODAL ? 26 : 14) + ((p->len + p->rel * 2) >> 2), 4, 63)];
         v->env = (int32_t)(((uint32_t)v->env * (uint32_t)rate) >> 16);
     }
-    v->lfo += 6000000u + (uint32_t)p->move * 4000u;                       /* about 4 to 5 turns a second */
+    lfo = as_lfo(v, p);
     amp1 = as_mul(v->env, v->vel);
     pitch = v->note * 64;
-    if (v->kind == K_ANALOG || v->kind == K_VOICE) {
+    if (p->lfo_to != LFO_AUTO) {                 /* the slow wave where you sent it: the kind's own wavering rests */
+        int32_t deep = lfo * p->move >> 15;     /* +-127 */
+        if (p->lfo_to == LFO_PITCH) pitch += deep * (8 + p->move) >> 7;     /* up to two semitones each way */
+        if (p->lfo_to == LFO_TONE) q.tone = (uint8_t)as_clamp(p->tone + deep, 0, 127);
+        if (p->lfo_to == LFO_SHAPE || (p->lfo_to == LFO_PITCH && v->kind == K_DRUMS)) q.shape = (uint8_t)as_clamp(p->shape + deep, 0, 127);
+        if (p->lfo_to == LFO_LOUD) loud = 32767 - (((lfo + 32767) >> 1) * p->move >> 7);
+        q.move = 0;
+        amp1 = as_mul(amp1, loud);
+    } else
+    if (v->kind == K_ANALOG || v->kind == K_VOICE || v->kind == K_BOWED || v->kind == K_CHIP) {
         int32_t late = as_clamp((int32_t)v->age - 150, 0, 500);           /* vibrato comes in late, as a player's does */
         cents = ((as_sin(v->lfo) * p->move) >> 15) * late * (v->kind == K_VOICE ? 3 : 2) >> 11;
         pitch += cents;
-    } else if (v->kind != K_DRUMS) amp1 = as_mul(amp1, 32767 - (((as_sin(v->lfo) + 32767) >> 1) * p->move >> 8));   /* tremolo */
+    } else if (v->kind == K_FM || v->kind == K_PLUCK || v->kind == K_MODAL) amp1 = as_mul(amp1, 32767 - (((as_sin(v->lfo) + 32767) >> 1) * p->move >> 8));   /* tremolo */
     amp1 = (amp1 * p->level >> 6) * AS_TRIM[v->kind] >> 8;
     amp1 = as_clamp(amp1, 0, 200000);
     if (v->kind == K_VOICE && v->note > 48) amp1 = amp1 * 14 / (v->note - 34);   /* (high singers would drown the low) */
@@ -469,6 +614,10 @@ static void as_voice_render(uint32_t vi)
 
     switch (v->kind) {
     case K_ANALOG: as_r_analog(v, p, as_inc(pitch), cents); break;
+    case K_SUPER: as_r_super(v, p, as_inc(pitch)); break;
+    case K_CHIP: as_r_chip(v, p, as_inc(pitch)); break;
+    case K_WAVE: as_r_wave(v, p, as_inc(pitch)); break;
+    case K_BOWED: as_r_bowed(v, p, as_inc(pitch)); break;
     case K_FM: as_r_fm(v, p, as_inc(pitch)); break;
     case K_PLUCK: as_r_pluck(v, p, as_inc(pitch)); break;
     case K_MODAL: as_r_modal(v, p, as_inc(pitch)); break;
@@ -476,16 +625,18 @@ static void as_voice_render(uint32_t vi)
     default: as_r_drums(v, p); break;
     }
 
+    if (p->fxk >= FX_DRIVE && p->fx) as_dirt(v, p);
+
     /* into the mix: a place between left and right by pitch, and the two sends */
     da = (amp1 - amp0) / (int32_t)AS_BLK;
     pl = 64 - as_clamp(((int32_t)v->note - 62) >> 1, -14, 14);
     if (v->kind == K_DRUMS) pl = 64 - ((int32_t)(v->drum * 5u % 12u) - 5) * (v->drum == 0u || v->drum == 2u ? 0 : 3);
     pr = 128 - pl;
-    sc = p->fx; ss = p->space;
+    sc = p->fxk == FX_CHORUS ? p->fx : 0; se = p->fxk == FX_ECHO ? p->fx : 0; ss = p->space;
     for (i = 0; i < (int32_t)AS_BLK; i++) {
         int32_t x = (as_buf[i] >> 2) * (amp0 >> 3) >> 12;                   /* a full voice: about +-8000 */
         as_mixl[i] += x * pl >> 6; as_mixr[i] += x * pr >> 6;
-        as_sendc[i] += x * sc >> 7; as_sends[i] += x * ss >> 7;
+        as_sendc[i] += x * sc >> 7; as_sende[i] += x * se >> 7; as_sends[i] += x * ss >> 7;
         amp0 += da;
     }
     v->amp = amp1;
@@ -493,7 +644,7 @@ static void as_voice_render(uint32_t vi)
     if ((v->fade == 0u && v->next) || (!v->next && v->age > 4u && amp1 < 4 && v->stage != V_ATK)) { v->stage = V_OFF; v->amp = 0; v->held = 0; }
 }
 
-/* ------------------------------------------------------------------------------------------------ the effect: a chorus */
+/* ------------------------------------------------------------------------------------------------ the shared effects: a chorus, an echo */
 #define AS_CH 1024u
 static int16_t as_ch_buf[AS_CH] AS_POOL;
 static uint32_t as_ch_w, as_ch_ph;
@@ -522,17 +673,48 @@ static void as_chorus(void)
     }
 }
 
-/* ------------------------------------------------------------------------------------------------ the space: a hall */
-static const uint16_t AS_FDN_N[4] = {2053, 2687, 3251, 3907};
+/* the echo keeps time with the song: right after three sixteenths, left after two, each round softer and darker */
+#define AS_EC 32768u
+static int16_t as_ec_buf[AS_EC] AS_POOL;
+static uint32_t as_ec_w, as_ec_quiet = AS_EC;
+static int32_t as_ec_lp;
+static volatile uint8_t as_bpm = 78;
+static void as_echo(void)
+{
+    uint32_t i, t = 1984500u / as_bpm;            /* three sixteenths, frames */
+    int32_t in = 0;
+    while (t > AS_EC - 1u) t >>= 1;
+    for (i = 0; i < AS_BLK; i++) in |= as_sende[i];
+    if (in) as_ec_quiet = 0;
+    else if (as_ec_quiet >= AS_EC * 24u) return;  /* (nothing left in it) */
+    else as_ec_quiet += AS_BLK;
+    for (i = 0; i < AS_BLK; i++) {
+        int32_t r = as_ec_buf[(as_ec_w - t) & (AS_EC - 1u)], l = as_ec_buf[(as_ec_w - t * 2u / 3u) & (AS_EC - 1u)];
+        as_ec_lp += (r - as_ec_lp) * 3 / 8;
+        as_ec_buf[as_ec_w & (AS_EC - 1u)] = (int16_t)as_clamp(as_sende[i] + as_ec_lp * 9 / 16, -32767, 32767);
+        as_mixl[i] += l * 3 >> 2; as_mixr[i] += r * 3 >> 2;
+        as_sends[i] += (l + r) >> 4;
+        as_ec_w++;
+    }
+}
+
+/* ------------------------------------------------------------------------------------------------ the spaces */
+enum { SP_ROOM, SP_PLATE, SP_HALL, SP_CAVE, SP_COUNT };
+typedef struct { uint16_t n[4]; uint16_t g; uint8_t more, lp; } as_space_t;   /* the lines, what they keep, what the knob adds, brightness of 8 */
+static const as_space_t AS_SPACE[SP_COUNT] = {
+    {{523, 677, 811, 977}, 21500, 44, 5}, {{1103, 1327, 1523, 1787}, 25500, 36, 7},
+    {{2053, 2687, 3251, 3907}, 23500, 40, 5}, {{2311, 2917, 3517, 4051}, 27500, 24, 3},
+};
 static const uint16_t AS_AP_N[2] = {347, 557};
 static int16_t as_fdn[4][4096] AS_POOL, as_ap[2][1024] AS_POOL;
 static int32_t as_fdn_lp[4];
 static uint32_t as_sp_w;
-static volatile uint8_t as_hall = 64;           /* how long it rings: follows the SPACE knob */
+static volatile uint8_t as_hall = 64, as_sp_kind = SP_HALL;    /* how long it rings (the SPACE knob); which */
 static void as_space(void)
 {
+    const as_space_t *t = &AS_SPACE[as_sp_kind & 3u];
     uint32_t i, k;
-    int32_t g = 23500 + as_hall * 40;           /* about 1.2 to 3 seconds */
+    int32_t g = t->g + as_hall * t->more, lp = t->lp;
     for (i = 0; i < AS_BLK; i++) {
         int32_t x = as_clamp(as_sends[i], -30000, 30000), o[4], s;
         for (k = 0; k < 2u; k++) {
@@ -542,8 +724,8 @@ static void as_space(void)
             x = z + (y * 5 >> 3);
         }
         for (k = 0; k < 4u; k++) {
-            int32_t z = as_fdn[k][(as_sp_w - AS_FDN_N[k]) & 4095u];
-            as_fdn_lp[k] += (z - as_fdn_lp[k]) * 5 / 8;                     /* the highs die first */
+            int32_t z = as_fdn[k][(as_sp_w - t->n[k]) & 4095u];
+            as_fdn_lp[k] += (z - as_fdn_lp[k]) * lp / 8;                    /* the highs die first */
             o[k] = as_mulz(as_clamp(as_fdn_lp[k], -40000, 40000), g);
         }
         s = (o[0] + o[1] + o[2] + o[3]) / 2;    /* (a Householder matrix: every line feeds the others, no energy added) */
@@ -658,11 +840,12 @@ static void as_shed(void)
 static void as_block(int32_t *out)              /* 16 stereo frames, everything */
 {
     uint32_t i, on = 0;
-    for (i = 0; i < AS_BLK; i++) as_mixl[i] = as_mixr[i] = as_sendc[i] = as_sends[i] = 0;
+    for (i = 0; i < AS_BLK; i++) as_mixl[i] = as_mixr[i] = as_sendc[i] = as_sende[i] = as_sends[i] = 0;
     as_shed();
     for (i = 0; i < AS_NV; i++) { as_voice_render(i); on += as_v[i].stage != V_OFF; }
     as_active = on;
     as_chorus();
+    as_echo();
     as_space();
     as_guard(out);
     as_clock++;
