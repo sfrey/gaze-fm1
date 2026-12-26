@@ -2567,7 +2567,7 @@ section[id] { scroll-margin-top: 76px; }
         <div class="ref-card">
           <h3>Flashing &amp; Safety</h3>
           <p style="margin:0 0 10px;font-size:0.84rem;color:var(--ink-muted);line-height:1.58;">
-            Always back up your unit's flash first (e.g. with <code>MvaveFM1Unbricker</code>). Flash <code>gaze-fm1.fwsc</code> (identity <code>FM-1_960</code>) over USB using the included Python installer or Chrome/Edge on the FM-1 Firmware Hub:
+            Always back up your unit's flash first (e.g. with <code>MvaveFM1Unbricker</code>). Flash <code>gaze-fm1.fwsc</code> (identity <code>FM-1_960</code>) over USB using the included Python installer:
           </p>
           <pre class="code-block"># 1. Download gaze-fm1.fwsc (or build from source with ./build.sh)
 python3 tools/fm1_install.py build/gaze-fm1.fwsc
@@ -2642,7 +2642,7 @@ python3 tools/fm1_install.py --info   # -> FM-1_960
 <tr><td><strong>Step Sequence Editing</strong></td><td>Step-record via <code>REC</code> + keys (<code>SEL</code>=Rest, <code>ARP</code>=Tie, <code>OCT-</code>=Undo)</td><td>Step-record <strong>plus</strong> clickable 16-step grid (click Note/Tie/Rest, scroll wheel ±1st / Shift+scroll ±1 oct), <code>+ Tie</code>, <code>Undo</code>, <code>Rate</code>, <code>Copy→Next</code></td></tr>
 <tr><td><strong>Storage &amp; Persistence</strong></td><td>Internal SPI NOR flash (<code>SAVE</code> button; supports P25Q80 &amp; UC25HQ80)</td><td>Browser <code>localStorage</code> (auto-saves <code>S1–S8</code>, rates, Song Chain &amp; 4-Section Map)</td></tr>
 <tr><td><strong>Audio / MIDI / Rig Export</strong></td><td>Live stereo audio out + USB/TRS MIDI I/O; full flash backup via USB tools</td><td><strong>Record WAV</strong> (44.1 kHz stereo), <strong>Export .mid</strong> (Type 1 MIDI), <strong>Export/Import Rigs (.json)</strong>, <strong>Share Link (<code>#rig=</code>)</strong>, Web MIDI input</td></tr>
-<tr><td><strong>Firmware Updates / Rescue</strong></td><td>USB flash (<code>fm1_install.py</code> / Firmware Hub); hold <code>OCT-</code> at power-on for USB rescue</td><td>Embedded <code>gaze-fm1.fwsc</code> download (in <code>gaze-fm1-standalone.html</code> or <code>download.html</code>)</td></tr>
+<tr><td><strong>Firmware Updates / Rescue</strong></td><td>USB flash (<code>fm1_install.py</code>); hold <code>OCT-</code> at power-on for USB rescue</td><td>Embedded <code>gaze-fm1.fwsc</code> download (in <code>gaze-fm1-standalone.html</code> or <code>download.html</code>)</td></tr>
 </tbody></table>
 <hr style="border:0;border-top:1px solid rgba(255,255,255,0.1);margin:24px 0;" />
 <h2>2. Hardware &amp; Panel Overview</h2>
@@ -2769,7 +2769,7 @@ python3 tools/fm1_install.py --info   # -> FM-1_960
 <ul>
 <li><strong>Save</strong>: Press <strong><code>SAVE</code></strong>. If playback is stopped, GAZE-1 writes your active patch, all <strong>8 sequence slots (<code>S1–S8</code>)</strong>, per-slot <code>1× / ½×</code> rates, Song Chain, 4-Section Map, and Backing Band toggle immediately to internal SPI NOR flash (<code>SAVED TO FLASH</code>). If audio is playing, it displays <code>WILL SAVE ON STOP</code> and writes cleanly as soon as you stop playback so there is never an audio glitch.</li>
 <li><strong>Load</strong>: Everything saved to flash loads automatically on power-on.</li>
-<li><strong>Export / Back Up Hardware Flash</strong>: Connect the FM-1 over USB and use <code>MvaveFM1Unbricker</code> or the FM-1 Firmware Hub backup tool to dump your unit&#x27;s flash image to your computer.</li>
+<li><strong>Export / Back Up Hardware Flash</strong>: Connect the FM-1 over USB and use <code>MvaveFM1Unbricker</code> to dump your unit&#x27;s flash image to your computer.</li>
 </ul>
 <h3>In the Web Studio &amp; Standalone HTML</h3>
 <ul>
