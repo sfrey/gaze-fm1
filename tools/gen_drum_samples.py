@@ -247,7 +247,7 @@ def main():
         L.append("    {" + ", ".join("{%d, %d}" % r[d] for d in ("kick", "snare", "tom", "hat", "crash", "tamb", "ghost")) + "},   /* " + n + " */")
     w = np.frombuffer(bytes(data), "<u4")
     L += ["};", f"static const uint32_t GD_PCM_DATA[{len(w)}] = {{"]
-    L += ["    " + ",".join("0x%xu" % v for v in w[i:i + 14]) + "," for i in range(0, len(w), 14)]
+    L += ["    " + ",".join("%du" % v for v in w[i:i + 14]) + "," for i in range(0, len(w), 14)]
     L += ["};", "", "#endif", ""]
     open(OUT, "w").write("\n".join(L))
 
