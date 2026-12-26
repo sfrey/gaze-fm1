@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 illuminus5 (Skiff's test), zvenson (from OberVave) */
 /* Host test of the update loader's screen (firmware/loader/ldr_screen.c) through src/lcd.c, on a fake ST7789: the
- * window and RAMWR commands into a 240 x 240 frame. UPDATE MODE after boot with the name, the 20 segments and the
- * hub's address, the waiting light running to and fro, WRITING at 50 % (10 segments, "50%"), a second write starting
+ * window and RAMWR commands into a 240 x 240 frame. UPDATE MODE after boot with the name, the 20 segments,
+ * the waiting light running to and fro, WRITING at 50 % (10 segments, "50%"), a second write starting
  * over, UPDATE FAILED; every letter in the loader's font, only the screen's colours, nothing outside the panel.
  * With a DIR, the screens as PPM files.   tests/ldr_screen_test [DIR] */
 #include <stdint.h>
@@ -118,9 +118,9 @@ int main(int argc, char **argv)
     uint32_t total = 0x93000u - 0x4000u, ms, seen = 0, i, back = 0, last = 0;   /* the app area, as ldr_core.c reports it */
     ldr_screen();
     ppm(dir, "ldr_update_mode");
-    check("UPDATE MODE: the name in its colour, the status, the hub's address in lila, 20 segments off",
+    check("UPDATE MODE: the name in its colour, the status, nothing at the foot, 20 segments off",
           count(0, 20, 240, 76, LDR_COLOUR) > 300u && count(0, 92, 240, 112, LDR_INK) > 200u &&
-          count(0, 220, 240, 230, LDR_HUB) > 80u && lit_segs(LDR_DIM) == LDR_SEGS);
+          count(0, 220, 240, 230, LDR_BG) == 2400u && lit_segs(LDR_DIM) == LDR_SEGS);
     check("only the screen's colours, the background the hub's", palette_only() && count(0, 0, 240, 10, LDR_BG) == 2400u);
     for (ms = 0; ms < 60u * 60u; ms += 60u) {        /* an hour of steps: the light goes to and fro, one segment lit */
         ldr_anim(ms);
