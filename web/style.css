@@ -1703,3 +1703,6 @@ section[id] { scroll-margin-top: 76px; }
 .doc-modal-body th { background: #23111c; color: #ffd6e5; }
 .doc-modal-body hr { border: 0; border-top: 1px solid rgba(255, 158, 194, 0.18); margin: 16px 0; }
 
+
+/* v0.95: where we are in the song form */
+.form-readout { margin: 6px 2px 10px; font-size: 12px; letter-spacing: 0.04em; color: rgba(246, 234, 228, 0.7); font-variant-numeric: tabular-nums; }

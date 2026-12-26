@@ -1,4 +1,4 @@
-# GAZE-1 v0.9 beta User Manual
+# GAZE-1 v0.95 beta User Manual
 
 GAZE-1 is a complete shoegaze synthesizer, stereo effects rig, generative song engine, and 8-slot sequence song composer for the **M-VAVE FM-1** hardware (`FM-1_960`) and its bit-exact **WebAssembly Studio**.
 
@@ -15,7 +15,7 @@ Both the M-VAVE FM-1 hardware and the Web Studio run the **exact same C firmware
 | **Step Sequence Editing** | Step-record via `REC` + keys (`SEL`=Rest, `ARP`=Tie, `OCT-`=Undo) | Step-record **plus** clickable 16-step grid (click Note/Tie/Rest, scroll wheel ±1st / Shift+scroll ±1 oct), `+ Tie`, `Undo`, `Rate`, `Copy→Next` |
 | **Storage & Persistence** | Internal SPI NOR flash (`SAVE` button; supports P25Q80 & UC25HQ80) | Browser `localStorage` (auto-saves `S1–S8`, rates, Song Chain & 4-Section Map) |
 | **Audio / MIDI / Rig Export** | Live stereo audio out + USB/TRS MIDI I/O; full flash backup via USB tools | **Record WAV** (44.1 kHz stereo), **Export .mid** (Type 1 MIDI), **Export/Import Rigs (.json)**, **Share Link (`#rig=`)**, Web MIDI input |
-| **Firmware Updates / Rescue** | USB flash (`fm1_install.py` / Firmware Hub); hold `OCT-` at power-on for USB rescue | Embedded `gaze-fm1.fwsc` download (in `gaze-fm1-standalone.html` or `download.html`) |
+| **Firmware Updates / Rescue** | USB flash (`fm1_install.py`); hold `OCT-` at power-on for USB rescue | Embedded `gaze-fm1.fwsc` download (in `gaze-fm1-standalone.html` or `download.html`) |
 
 ---
 
@@ -32,7 +32,7 @@ Both the M-VAVE FM-1 hardware and the Web Studio run the **exact same C firmware
 ### Right Side (2×6 Button Grid)
 | Top Row | Function | Bottom Row | Function |
 |---|---|---|---|
-| **FX** | Cycle 4 FX pages (`FX-A → FX-B → GTR+ → BYP`) | **HOME** | Cycle `HOME ↔ BAND` (Guitar, Vocal, Drum Kit, Scene) |
+| **FX** | Cycle 4 FX pages (`FX-A → FX-B → GTR+ → BYP`) | **HOME** | Cycle `HOME ↔ BAND` (Guitar, Vocal, Drum Kit, Drum Level) |
 | **SEL** | Tap: Rest (Step-Rec) / Tap Tempo or `EVOLVE` (`SEQ`) / FX Order (`FX-A/B`) / Trem Shape (`GTR+`). Hold + keys: Punch-In FX | **SAVE** | Save patch, 8 sequence slots, Song Chain & 4-Section Map to flash |
 | **ENV** | ADSR Envelope (`ATK · DEC · SUS · REL`) | **ARP** | Cycle 3 Chord pages (`ARP → MYCH → PADS`). In Step-Rec: insert **Tie/Hold** |
 | **LFO** | Pitch/Wobble LFO (`RATE · DEPTH · OP2 · WOBBL`) | **SEQ** | Cycle 4 Sequencer pages (`SEQ → SEQ2 → SONG → SMAP`) |
@@ -67,20 +67,49 @@ Control Lead Volume (`LLVL`, Knob 2), Lead Octave (`LOCT`, Knob 3), and Lead Voi
 6. **Routing Order**: Toggle **Pre-Fuzz (Wash)** (`REV > FUZZ`) vs. **Post-Fuzz (Indie)** (`FUZZ > REV`) by tapping `SEL` on `FX-A`/`FX-B` or Knob 4 on `BYP`/`GLO`.
 7. **Unified Bypass (`BYP` page, `FX` 4×)**: Knob 1 `PEDAL` (1–7), Knob 2 `STATE` (`ON/BYP`), Knob 3 `ALL` (enable all), Knob 4 `ORDER` (`RV>FZ` / `FZ>RV`).
 
-### 8 Percussion Kits (`SEQ` Knob 4 `KIT`)
+### 8 Percussion Kits (`BAND` Knob 3 `KIT`)
+Every kit is **recorded from different real drums** (free CC0 recordings), with alternate takes, soft snare takes for ghost notes, and its own drum-bus compressor. Hits ring over each other.
+
 All 8 kits feed subtle upper-percussion stereo chorus bloom while keeping the kick solid in the center:
-- **4 Classic Subtle Kits**: **`SHOEGAZE`** (`KIT`, balanced driving kit), **`TAPE LOOP`** (`TAPE`, lo-fi 1991 muffled loop + 16th tambourine), **`TAMB+SHKR`** (`TAMB`, airy percussion-only haze), **`SUBMERGED`** (`SUBM`, distant cathedral-washed drums).
-- **2 Acoustic Room / Bronze Kits**: **`LIVE ROOM`** (`ROOM`, 90s studio room kit with felt-beater kick, ~15 ms snare head pitch drop, and 4-oscillator bronze metallic hats/cymbals) and **`BRONZE WASH`** (`BRNZ`, atmospheric deep pitch-drop snare + long shimmering bronze ride/crash wash + tambourine).
-- **2 Booming Stairwell Powerhouse Kits**: **`SLAM ROOM`** (`SLAM`, spacious slow-breathing half-time boom groove with a heavy 26" kick, deep cavernous beat-3 snare bloom, rolling floor-tom swells, and a headphone-balanced 117–860 Hz diffused stairwell chamber) and **`THUNDER WALL`** (`THDR`, relentless rolling floor/rack tom motorik wall locked with a warm 26" kick, deep snare, and the diffused stereo stairwell chamber).
+- **`SHOEGAZE`** (`KIT`): a big, rusty 1980s rock kit with a 24" kick.
+- **`TAPE LOOP`** (`TAPE`): a small 1970s-style kit through one old microphone, saturated and slowed: a sampled loop.
+- **`TAMB+SHKR`** (`TAMB`): cajon, djembe, brushed snare, shaker and tambourine.
+- **`SUBMERGED`** (`SUBM`): a marching bass drum and slowed snare from the far end of a hall.
+- **`LIVE ROOM`** (`ROOM`): a jazz-club kit played with sticks, mostly the room microphones.
+- **`BRONZE WASH`** (`BRNZ`): a brushed 20" snare, a buzzing kick, a sizzle ride and a cymbal struck with mallets.
+- **`SLAM ROOM`** (`SLAM`): every drum is a snare drum: a 20" kick with wires, a 22" snare and a china cymbal, crushed, plus the stairwell chamber.
+- **`THUNDER WALL`** (`THDR`): an undamped 24" kick, a stack of snares and an 18" floor tom tuned down, plus the stairwell chamber.
+
+### The Drummer: 9 Grooves × 4 Fill Modes (`SEQ` Knobs 3–4, new in v0.95)
+The kit is how the drums **sound**; the groove is what the drummer **plays**. Every groove is a whole-song part, not a loop: a lighter verse, a crash-riding wall, a half-time bridge and an outro that thins to a heartbeat.
+- **`GROOV`** (`SEQ` Knob 3): **`AUTO`** (each style's own beat, as in v0.9), **`DRIVE`** (straight 8ths rock, kick on 1 and 3-and, crash-ride in the wall), **`HALF-TIME`** (snare on 3, heavy and slow), **`MOTORIK`** (four-on-the-floor krautrock pulse, 16th tambourine in the wall), **`BAGGY`** (Madchester shuffle with ghost snares and 16th hats; add `SWING`), **`FLOOR TOMS`** (a 3-3-2 floor-tom pulse instead of hats), **`BLAST`** (blackgaze: half-time verse, blast beat under the wall), **`BALLAD`** (cross-stick, shaker and soft ride), **`LOOP '91`** (the *Loveless* way: one fat sampled kick/snare bar and a 16th tambourine loop, the same every bar at a dead-steady tempo, almost no cymbals, and cut-offs instead of fills; it sounds most like the record on the `TAPE LOOP` kit). `LOOP '91` is the default for the `LOVELORN`-style patches, so preset songs P1, P2, P4, P9 and P10 play it.
+- **`FILLS`** (`SEQ` Knob 4): **`PHRASE`** (default: a fill into each new part, a big fill or a dead stop into a chorus, a snare build into the last chorus and out of the bridge), **`OFF`**, **`EVERY 4`** (also a short fill every 4 bars), **`BUSY`** (a pickup every 2 bars as well).
+- The drummer crashes on the first beat of every new part and of every 4-bar phrase in a wall, and only in the walls rides the crash; verses keep to the hats.
+- **Generate New Song** picks a groove that suits the style (lovelorn mostly gets `LOOP '91` on the `TAPE LOOP` kit, blackgaze often `BLAST`, swoon-dub `BAGGY`, dreamy styles `HALF-TIME` or `BALLAD`). Editing a drum step in the Web Studio's beat grid hands the drums back to `AUTO`.
+- **`DRUMS`** (drum level) moved to `BAND` Knob 4 to make room; `SCEN` is still on `GLO` 2× (`STUD`) Knob 4 and `SEL` + `HOME/FX/ENV/LFO`.
 
 ---
 
 ## 4. Generative Song Engine & Sung Phrasing
 
-GAZE-1 builds full 4-section shoegaze songs (**INTRO → VERSE → WALL! → HAZE**) with dynamic filter/fuzz/wash contrast:
-- **Instrumental vs. Sung Sections**: **`INTRO`** (bars 0–3) and **`HAZE`** (bars 20–23) are **100% instrumental** so the guitar wall and reverb wash breathe freely. Vocals/leads enter for **VERSE** (intimate stepwise syllables, closed `oo`/`oh` formants, breathing rests at Bar 2 & Bar 4) and soar in **WALL!** (sustained 5–8 step hooks opening to `ah`, preceded by a half-bar breath at the end of bar 11).
+v0.95 writes **whole songs**, not a 24-bar loop. Each song follows one of four forms:
+
+| Form | Parts | Bars |
+|---|---|---|
+| **SONG** | intro 4 · verse 8 · chorus 8 · verse 8 · chorus 8 · bridge 8 · last chorus 8 · outro 4 | 56 |
+| **SLOW BUILD** | intro 8 · verse 8 · verse 8 · chorus 8 · bridge 8 · last chorus 16 · outro 8 | 64 |
+| **TWO PEAKS** | intro 4 · verse 8 · chorus 8 · bridge 4 · verse 8 · chorus 8 · last chorus 16 · outro 8 | 64 |
+| **DRONE** | intro 8 · verse 8 · chorus 8 · bridge 8 · last chorus 8 · outro 8 | 48 |
+
+(`INTRO` = intro, `VERSE` = verse, `WALL!` = chorus, `HAZE` = bridge or outro.) The style and the harmonic pacing pick the form; ambient songs drone, hypnotic ones build slowly.
+- **Chords on the phrase grid**: chords change every 1, 2 or 4 bars and every part starts on its first chord, the way a band counts. (v0.9's random 3/4 · 7/8 · 5/4 bars and early/late chord changes are gone: every bar is 4/4.)
+- **The last chorus is the biggest**: more fuzz and wash, the hardest drums, a snare build into it. The **outro** goes back to the verse chords and dissolves: the cabinet darkens, the wash grows, the bass and drums drop out.
+- **Melodies built like songs**: each 8-bar verse or chorus melody is a 2-bar motif, its answer (same rhythm, the line moved), the motif again and a cadence onto a long note (the 5th at the end of a verse, so it leans into the chorus; the root at the end of a chorus). Long notes sit on chord tones; short ones are passing tones a step away, chosen so they never rub a semitone against the chord. Choruses hold long "ooh"s and lift the third phrase. The second verse sings the same melody (with one small change under `EVOLVE`), like a real second verse.
+- **A band that stays put**: the guitarist keeps one way of playing for a whole part (the second verse may change it); the tempo breathes a beat or two and pushes slightly in the walls.
+- **Instrumental vs. Sung Sections**: **`INTRO`** and **`HAZE`** (bridge, outro) are **instrumental** so the guitar wall and reverb wash breathe freely. Vocals/leads enter for **VERSE** (closed `oo`/`oh` formants) and soar in **WALL!** (long hooks opening to `ah`), with a half-bar breath before each chorus.
+- **Song Form Timeline**: the FM-1's `SEQ` screen underlines how far through the current part you are; the Web Studio shows the form, the part, and the bar (click a section to jump to its first occurrence).
 - **Generate New Song**: Long-press **OCT+** on hardware, press **Shift+R**, or click **Generate New Song** in the studio — picks a new shoegaze style, key, random generative engine (`GAZE / EUCLID / MARKOV / TURING / DRIFT / ANSWER`), vocal lead, and percussion kit.
-- **Cycle Evolution (`EVOLVE: ON`)**: On Cycle 2+, progressions, lead phrases, strum accents, and texture mutate on Bar 0 and flow straight into `VERSE` so songs keep evolving.
+- **Cycle Evolution (`EVOLVE: ON`)**: When a song's form ends, the next time round is a new movement: progressions, form, lead phrases, strum accents, and texture change, and it goes straight into a `VERSE`.
 - **Tap Tempo**: Tap **SEL** repeatedly on `SEQ` (`350–1200 ms`, hardware) or click **Tap Tempo** (web) to lock BPM (`60–160`).
 - **Custom 4-Bar Chords (`MYCH`, `ARP` 2×)**: Turn Knobs 1–4 for Bars 1–4, or press **REC** on `MYCH` and play 4 root notes. Enable `MY CHORDS` on `PERF` (`HOME` 2×, Knob 2).
 
@@ -118,7 +147,7 @@ Choose playback mode in **`PLAYBACK:`** (Web) or on **`SEQ` 3× (`SONG`)**:
 ### On M-VAVE FM-1 Hardware
 - **Save**: Press **`SAVE`**. If playback is stopped, GAZE-1 writes your active patch, all **8 sequence slots (`S1–S8`)**, per-slot `1× / ½×` rates, Song Chain, 4-Section Map, and Backing Band toggle immediately to internal SPI NOR flash (`SAVED TO FLASH`). If audio is playing, it displays `WILL SAVE ON STOP` and writes cleanly as soon as you stop playback so there is never an audio glitch.
 - **Load**: Everything saved to flash loads automatically on power-on.
-- **Export / Back Up Hardware Flash**: Connect the FM-1 over USB and use `MvaveFM1Unbricker` or the FM-1 Firmware Hub backup tool to dump your unit's flash image to your computer.
+- **Export / Back Up Hardware Flash**: Connect the FM-1 over USB and use `MvaveFM1Unbricker` to dump your unit's flash image to your computer.
 
 ### In the Web Studio & Standalone HTML
 - **Auto-Save & Auto-Load (Sequences & Song Arrangements)**: All 8 sequence slots (`S1–S8`), step rates, Song Chain, 4-Section Map, and Backing Band state **auto-save** to browser `localStorage` (`gaze_fm1_seq_slots_v1` and `gaze_fm1_seq_song_v1`) whenever you record or edit, and **auto-load** the next time you open the page in the same browser.

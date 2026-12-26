@@ -10,6 +10,7 @@
     '09 WHILE ASLP', '10 FROM HERE', '11 ALYSIA', '12 MIST TRAIL',
     '13 SUNDRENCH', '14 HALO VEGA', '15 SWIRL HAZE', '16 ALL U NEED'
   ];
+  const STATE_N = 80; // wasm_get_state slots 0..79 (v0.95: 71..79 song form & drummer)
   const STYLE_NAMES = ['LOVELORN', 'SWOON-DUB', 'SOULHAZE', 'ELSEWHERE', 'SOMEWHEN', 'BLACKGAZE', 'AMBIENT', 'NEOGAZE'];
   const PRESET_SONG_TITLES = [
     'P1: HOLLOW WALL', 'P2: CRIMSON DOZE', 'P3: SWOON TRANCE', 'P4: DRIFTS WHEN',
@@ -28,10 +29,10 @@
     ['ATK', 'DEC', 'SUS', 'REL'],             // 4 ENV
     ['RATE', 'DEPTH', 'OP2', 'WOBBL'],        // 5 LFO
     ['DETUN', 'OP2RT', 'OP3LV', 'OP4FB'],     // 6 EDIT
-    ['BPM', 'SONG', 'DRUMS', 'KIT'],          // 7 SEQ
+    ['BPM', 'SONG', 'GROOV', 'FILLS'],        // 7 SEQ
     ['STRUM', 'CHORD', 'ARP', 'SWING'],       // 8 ARP
     ['WALL', 'BASS', 'MIDI', 'ORDER'],        // 9 GLO
-    ['GTR', 'LVOC', 'KIT', 'SCEN'],           // 10 BAND (HOME 2)
+    ['GTR', 'LVOC', 'KIT', 'DRUMS'],          // 10 BAND (HOME 2)
     ['PEDAL', 'STATE', 'ALL', 'ORDER'],       // 11 BYP (FX 4)
     ['CHOR', 'DLY', 'HALL', 'SHIM'],          // 12 BYP2 (unused)
     ['PAD', 'STRM', 'STOP', 'KEY'],           // 13 PADS (ARP 3)
@@ -209,6 +210,8 @@ class GazeAudioWorklet extends AudioWorkletProcessor {
       case 'leadVoice': w.wasm_set_lead_voice(m.v >>> 0); break;
       case 'leadOct': w.wasm_set_lead_oct(m.v >>> 0); break;
       case 'drumKit': w.wasm_set_drum_kit(m.v >>> 0); break;
+      case 'drumGroove': w.wasm_set_drum_groove(m.v >>> 0); break;
+      case 'drumFill': w.wasm_set_drum_fill(m.v >>> 0); break;
       case 'punch': w.wasm_set_punch(m.v >>> 0); break;
       case 'play': w.wasm_toggle_play(); break;
       case 'mutate': w.wasm_mutate(); break;
@@ -222,8 +225,8 @@ class GazeAudioWorklet extends AudioWorkletProcessor {
     const rgbaPtr = w.wasm_fb_rgba();
     const pixels = new Uint8ClampedArray(this.mem.buffer, rgbaPtr, 240 * 240 * 4);
     const copy = new Uint8ClampedArray(pixels);
-    const st = new Uint32Array(71);
-    for (let i = 0; i < 71; i++) st[i] = w.wasm_get_state(i) >>> 0;
+    const st = new Uint32Array(80);
+    for (let i = 0; i < 80; i++) st[i] = w.wasm_get_state(i) >>> 0;
     this.port.postMessage({
       type: 'frame',
       state: st,
@@ -330,14 +333,14 @@ registerProcessor('gaze-audio-worklet', GazeAudioWorklet);
   let masterVol = 86;
   const encAngles = [0, -40, 20, 40, 0, 50, -90];
 
-  // Cached firmware state snapshot (71 uint32 slots matching wasm_get_state)
-  const liveState = new Uint32Array(71);
+  // Cached firmware state snapshot (STATE_N uint32 slots matching wasm_get_state)
+  const liveState = new Uint32Array(STATE_N);
   let lastState = {
     page: -1, preset: -1, style: -1, algo: -1, bpm: -1, playing: -1,
     gen: -1, evolve: -1, fxOrder: -1, presetSong: -1, seed: -1, rootKey: -1,
     guitar: -1, revMode: -1, revTime: -1, revMix: -1,
     tremDepth: -1, tremRate: -1, tremShape: -1,
-    bypass: -1, scene: -1, leadVoice: -1, leadOct: -1, drumKit: -1
+    bypass: -1, scene: -1, leadVoice: -1, leadOct: -1, drumKit: -1, drumGroove: -1, drumFill: -1
   };
 
   // Whammy bar UI state
@@ -415,6 +418,14 @@ registerProcessor('gaze-audio-worklet', GazeAudioWorklet);
   const LEAD_VOICE_NAMES = ['DREAM OOH', 'HAZE AAH', 'CHOIR AHH', 'ANGEL VOX', 'SOFT HUM', 'DUSK VOX', 'VELVET OH', 'SIGH ECHO'];
   const LEAD_OCT_NAMES = ['LOW -1', 'MID 0', 'HIGH +1'];
   const DKIT_NAMES = ['SHOEGAZE KIT', 'TAPE LOOP', 'TAMB + SHAKER', 'SUBMERGED', 'LIVE ROOM', 'BRONZE WASH', 'SLAM ROOM', 'THUNDER WALL'];
+  const GRV_NAMES = ['AUTO', 'DRIVE', 'HALF-TIME', 'MOTORIK', 'BAGGY', 'FLOOR TOMS', 'BLAST', 'BALLAD', "LOOP '91"];
+  const FILL_NAMES = ['PHRASE', 'OFF', 'EVERY 4', 'BUSY'];
+  const FORM_NAMES = ['SONG', 'SLOW BUILD', 'TWO PEAKS', 'DRONE'];
+  const dgrvVal = document.getElementById('dgrv-val');
+  const dgrvChipEls = Array.from(document.querySelectorAll('#dgrv-chips .chip')).map(el => ({ el, v: Number(el.dataset.dgrv) }));
+  const dfillVal = document.getElementById('dfill-val');
+  const dfillChipEls = Array.from(document.querySelectorAll('#dfill-chips .chip')).map(el => ({ el, v: Number(el.dataset.dfill) }));
+  const formReadout = document.getElementById('form-readout');
   const dkitVal = document.getElementById('dkit-val');
   const dkitChipEls = Array.from(document.querySelectorAll('#dkit-chips .chip')).map(el => ({
     el, v: Number(el.dataset.dkit)
@@ -612,6 +623,8 @@ registerProcessor('gaze-audio-worklet', GazeAudioWorklet);
       case 'leadVoice': w.wasm_set_lead_voice(m.v >>> 0); break;
       case 'leadOct': w.wasm_set_lead_oct(m.v >>> 0); break;
       case 'drumKit': w.wasm_set_drum_kit(m.v >>> 0); break;
+      case 'drumGroove': w.wasm_set_drum_groove(m.v >>> 0); break;
+      case 'drumFill': w.wasm_set_drum_fill(m.v >>> 0); break;
       case 'punch': w.wasm_set_punch(m.v >>> 0); break;
       case 'play': w.wasm_toggle_play(); break;
       case 'mutate': w.wasm_mutate(); break;
@@ -1024,22 +1037,36 @@ registerProcessor('gaze-audio-worklet', GazeAudioWorklet);
       if (dkitVal) dkitVal.textContent = DKIT_NAMES[drumKit] || 'TAPE LOOP';
       for (const c of dkitChipEls) c.el.classList.toggle('active', c.v === drumKit);
     }
-    /* Live 24-bar Song Form Timeline progress */
+    const drumGroove = st[75], drumFill = st[76];
+    if (drumGroove !== lastState.drumGroove) {
+      lastState.drumGroove = drumGroove;
+      if (dgrvVal) dgrvVal.textContent = GRV_NAMES[drumGroove] || 'AUTO';
+      for (const c of dgrvChipEls) c.el.classList.toggle('active', c.v === drumGroove);
+    }
+    if (drumFill !== lastState.drumFill) {
+      lastState.drumFill = drumFill;
+      if (dfillVal) dfillVal.textContent = FILL_NAMES[drumFill] || 'PHRASE';
+      for (const c of dfillChipEls) c.el.classList.toggle('active', c.v === drumFill);
+    }
+    /* v0.95 Song Form Timeline: the section playing, how far through its part, and the whole form */
     const curSec = st[6], curBar = st[7];
+    const partBar = st[71], partLen = st[72] || 1, formPart = st[73], formParts = st[74], formTpl = st[77], formBars = st[78], partFlags = st[79];
     if (formSegEls.length === 4) {
-      const bounds = [[0, 4], [4, 12], [12, 20], [20, 24]];
       for (const fs of formSegEls) {
-        const [b0, b1] = bounds[fs.sec];
         fs.el.classList.toggle('active', fs.sec === curSec);
         if (fs.fill) {
-          let pct = 0;
-          if (playing) {
-            if (curBar >= b1) pct = 100;
-            else if (curBar >= b0) pct = Math.min(100, Math.round(((curBar - b0 + 1) / (b1 - b0)) * 100));
-          }
+          const pct = (playing && fs.sec === curSec) ? Math.min(100, Math.round(((partBar + 1) / partLen) * 100)) : 0;
           fs.fill.style.width = `${pct}%`;
         }
       }
+    }
+    if (formReadout) {
+      const secName = ['INTRO', 'VERSE', 'WALL!', 'HAZE'][curSec & 3];
+      const tag = (partFlags & 2) ? ' (last chorus)' : (partFlags & 8) ? ' (outro)' : (partFlags & 4) ? ' (bridge)' : (partFlags & 1) ? ' 2' : '';
+      const txt = playing
+        ? `Form: ${FORM_NAMES[formTpl] || 'SONG'} · part ${formPart + 1}/${formParts} · ${secName}${tag} · bar ${partBar + 1}/${partLen} · song bar ${curBar + 1}/${formBars}`
+        : `Form: ${FORM_NAMES[formTpl] || 'SONG'} · ${formParts} parts · ${formBars} bars`;
+      if (formReadout.textContent !== txt) formReadout.textContent = txt;
     }
     for (const ps of pbSliderEls) {
       const val = st[ps.stIdx];
@@ -1154,12 +1181,12 @@ registerProcessor('gaze-audio-worklet', GazeAudioWorklet);
     }
   }
 
-  const localStateBuf = new Uint32Array(71);
+  const localStateBuf = new Uint32Array(STATE_N);
   function renderLocalSnapshot() {
     if (!mainWasm) return;
     const rgbaPtr = mainWasm.wasm_fb_rgba();
     const pixels = new Uint8ClampedArray(mainMem.buffer, rgbaPtr, 240 * 240 * 4);
-    for (let i = 0; i < 71; i++) localStateBuf[i] = mainWasm.wasm_get_state(i) >>> 0;
+    for (let i = 0; i < STATE_N; i++) localStateBuf[i] = mainWasm.wasm_get_state(i) >>> 0;
     paintFrame(
       pixels,
       mainWasm.wasm_leds_lo() >>> 0,
@@ -1807,6 +1834,12 @@ registerProcessor('gaze-audio-worklet', GazeAudioWorklet);
       sendCmd({ cmd: 'drumKit', v });
     });
   }
+  for (const { el, v } of dgrvChipEls) {
+    el.addEventListener('click', () => { ensureAudio(); sendCmd({ cmd: 'drumGroove', v }); });
+  }
+  for (const { el, v } of dfillChipEls) {
+    el.addEventListener('click', () => { ensureAudio(); sendCmd({ cmd: 'drumFill', v }); });
+  }
 
   // Holdable Harmonic Guitar Feedback Swell Pad (bit 6 = PUNCH_FEEDBACK)
   if (btnFbSwell) {
@@ -1838,7 +1871,7 @@ registerProcessor('gaze-audio-worklet', GazeAudioWorklet);
       td: s[25], tr: s[26], ts: s[27], fo: s[10], by: s[29], sc: s[30],
       rk: s[12], bp: s[4], fz: s[17], cb: s[31], ch: s[32], dl: s[33],
       hl: s[34], sh: s[35], wb: s[36], wl: s[37], bs: s[38], ld: s[39], dr: s[40],
-      lv: s[43], lo: s[44], dk: s[45], sw: s[46]
+      lv: s[43], lo: s[44], dk: s[45], sw: s[46], dg: s[75], df: s[76]
     };
   }
   function applyRigObj(o) {
@@ -1856,6 +1889,8 @@ registerProcessor('gaze-audio-worklet', GazeAudioWorklet);
     if (typeof o.lv === 'number') sendCmd({ cmd: 'leadVoice', v: o.lv });
     if (typeof o.lo === 'number') sendCmd({ cmd: 'leadOct', v: o.lo });
     if (typeof o.dk === 'number') sendCmd({ cmd: 'drumKit', v: o.dk });
+    if (typeof o.dg === 'number') sendCmd({ cmd: 'drumGroove', v: o.dg });
+    if (typeof o.df === 'number') sendCmd({ cmd: 'drumFill', v: o.df });
     const map = { fz: 0, cb: 1, ch: 2, dl: 3, hl: 4, sh: 5, wb: 6, wl: 7, bs: 8, ld: 9, dr: 10, bp: 11, rk: 12, sw: 17 };
     for (const [k, pid] of Object.entries(map)) {
       if (typeof o[k] === 'number') sendCmd({ cmd: 'param', id: pid, v: o[k] });

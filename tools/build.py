@@ -62,7 +62,7 @@ DATA_FAMILY = "GAZE1"               # the SMK store's owner tag (store.h): 1..7 
 SCREEN_NAME = "GAZE-1"              # the update loader's screen (FM-1, ldr_screen.c): the name and its colour (RGB565)
 SCREEN_COLOUR = 0xD92C              # Loveless crimson-rose, #D92662
 PRODUCT = "FM-1_960"                # GAZE-1: 96N
-VERSION = "1.0"                     # APP_VER for builds
+VERSION = "0.95"                    # APP_VER for builds (GAZE-1 v0.95 beta)
 
 
 def toolchain():

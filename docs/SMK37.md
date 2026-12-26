@@ -34,8 +34,7 @@ The same installer as for the FM-1; it knows the SMK-37's names:
 python3 tools/fm1_install.py build/dinghy-smk37.fwsc --yes
 ```
 
-Back to the stock firmware: M-Vave's updater with the unit's factory package, or the
-[Firmware Hub](https://thefirmwarehub.com/smk37/).
+Back to the stock firmware: M-Vave's updater with the unit's factory package.
 
 ## What is different
 

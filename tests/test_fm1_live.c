@@ -38,14 +38,14 @@ int main(void)
     fm1_live_tick(fm1_ms, 0x0001u, 0x00000001u, 0, 100u, 1u, 0u, 1u, 0u, &want_full, &want_where);
     assert(tx_cnt == 0u && want_full == 0u && want_where == 0u);
 
-    /* 1) Screen Reader HELLO -> reply with GAZE-1 0.9 + words URL + want_where */
+    /* 1) Screen Reader HELLO -> reply with GAZE-1 0.95 + words URL + want_where */
     {
         const uint8_t sr_hello[] = {0x7Du, 'S', 'R', 1u, 1u};
         fm1_live_rx(sr_hello, sizeof sr_hello);
         fm1_live_tick(fm1_ms, 0u, 0u, 0, 100u, 0u, 0u, 0u, 0u, &want_full, &want_where);
         assert(tx_cnt == 1u);
         assert(tx_frames[0][1] == 0x7Du && tx_frames[0][2] == 'S' && tx_frames[0][3] == 'R' && tx_frames[0][4] == 1u && tx_frames[0][5] == 1u);
-        assert(strstr((const char *)(tx_frames[0] + 6), "GAZE-1 0.9") != NULL);
+        assert(strstr((const char *)(tx_frames[0] + 6), "GAZE-1 0.95") != NULL);
         assert(want_where == 1u);
         /* Debounced knob SAY */
         reset_tx();

@@ -5,13 +5,46 @@
  *   cc -O2 -fno-builtin -DDINGHY_WASM -DAPP_VER='"audit"' -Ifirmware/hal -Ifirmware/src -Ifirmware/gen \
  *      -o build/host/gaze_audit tests/gaze_audit.c
  *   build/host/gaze_audit song 0 40 out.wav          preset song P1, 40 s
- *   build/host/gaze_audit gen  <style> <seed> 40 out.wav   generative song
+ *   build/host/gaze_audit gen  <style> <seed> 40 out.wav [groove [kit]]   generative song
  *   build/host/gaze_audit live <gtr> 20 out.wav       strums + whammy + chord pads + bypass toggles
+ *   add -DGAZE_AUDIT_STEM=audit_stem for a drums/mix stem (out.wav.stem.wav); AUDIT_SOLO=mask to solo drums
  */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+/* With -DGAZE_AUDIT_STEM=audit_stem the drums' dry sum (mono) and the mix before the master go to a 2-channel
+ * stem WAV next to the output (out.wav.stem.wav: left = drums, right = whole mix), for measuring the drums. */
+#ifdef GAZE_AUDIT_STEM
+#include <stdint.h>
+static FILE *g_stem_f;
+static uint32_t g_stem_n;
+static void audit_stem(int32_t d, int32_t m)
+{
+    if (!g_stem_f) return;
+    int16_t s[2];
+    s[0] = (int16_t)(d > 32767 ? 32767 : d < -32768 ? -32768 : d);
+    s[1] = (int16_t)(m > 32767 ? 32767 : m < -32768 ? -32768 : m);
+    fwrite(s, 2, 2, g_stem_f);
+    g_stem_n++;
+}
+/* AUDIT_SOLO=mask: only these drums play (1 kick, 2 snare, 4 tom, 8 hat/crash, 16 tambourine) */
+#define GAZE_AUDIT_SOLO() audit_solo()
+static void audit_solo(void);
+#endif
 #include "gaze.c"
+#ifdef GAZE_AUDIT_STEM
+static void audit_solo(void)
+{
+    static int solo = -2;
+    if (solo == -2) solo = getenv("AUDIT_SOLO") ? atoi(getenv("AUDIT_SOLO")) : -1;
+    if (solo < 0) return;
+    if (!(solo & 1)) g_drums.kick_trig = 0;
+    if (!(solo & 2)) g_drums.snare_trig = 0;
+    if (!(solo & 4)) g_drums.tom_trig = 0;
+    if (!(solo & 8)) g_drums.hat_trig = 0;
+    if (!(solo & 16)) g_drums.tamb_trig = 0;
+}
+#endif
 
 static FILE *wav_open(const char *path)
 {
@@ -60,6 +93,8 @@ int main(int argc, char **argv)
         secs = (uint32_t)atoi(argv[4]); out = argv[5];
         gaze_load_preset(style % GAZE_NPRESETS);
         g_patch.seed = (uint8_t)seed;
+        if (argc >= 7) g_patch.drum_groove = (uint8_t)(atoi(argv[6]) % GRV_NMODES);   /* v0.95: optional groove */
+        if (argc >= 8) g_patch.drum_kit = (uint8_t)(atoi(argv[7]) % DKIT_NMODES);     /* and kit */
         g_song.preset_song = 255u;
         song_compose(g_patch.style, g_patch.seed, g_patch.root_key);
         song_start();
@@ -74,6 +109,11 @@ int main(int argc, char **argv)
     }
 
     FILE *f = wav_open(out);
+#ifdef GAZE_AUDIT_STEM
+    char stem_path[512];
+    snprintf(stem_path, sizeof stem_path, "%s.stem.wav", out);
+    g_stem_f = wav_open(stem_path);
+#endif
     uint32_t total = secs * 44100u, done = 0, clips = 0, ms = 0;
     int32_t peak = 0, prev_l = 0, prev_r = 0, maxjump = 0;
     uint64_t hot_rev = 0, hot_dly = 0, hot_fdn = 0, hot_cho = 0;
@@ -124,6 +164,11 @@ int main(int argc, char **argv)
         }
     }
     wav_close(f, total);
+#ifdef GAZE_AUDIT_STEM
+    wav_close(g_stem_f, g_stem_n);
+    fprintf(stderr, "kit %u groove %u drums %u\n", g_patch.drum_kit, g_patch.drum_groove, g_patch.drums);
+    g_stem_f = 0;
+#endif
     double rms = acc / (2.0 * total);
     printf("%s clips=%u peak=%d maxjump=%d rms_lin=%.1f hot(rev=%llu cho=%llu dly=%llu fdn=%llu)\n",
            out, clips, peak, maxjump, rms > 0 ? __builtin_sqrt(rms) : 0.0,

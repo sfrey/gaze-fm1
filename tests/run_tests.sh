@@ -62,6 +62,9 @@ for m in ":SMK-37 Pro_99" "-elite:SMK-37 Elite_99" "-mke:MKE-P37_99"; do
 done
 [ "$found" = 1 ] || echo "(no SMK-37 packages in build/: BOARD=smk37 sh build.sh first)"
 
+$CC -fno-builtin -DDINGHY_WASM -DAPP_VER='"form"' -Ifirmware/hal -Ifirmware/src -Ifirmware/gen -o "$OUT/gaze_form_test" tests/gaze_form_test.c -lm
+run "GAZE-1 song forms (v0.95): parts as long as their template, 4/4 bars, fills on part ends, a singable lead" "$OUT/gaze_form_test"
+
 run "installer (tools/fm1_install.py): FM-1 and SMK-37, install and the update-mode resume check the model" python3 tests/install_test.py
 
 [ "$fail" = 0 ] && echo "ALL TESTS PASSED" || echo "SOME TESTS FAILED"
