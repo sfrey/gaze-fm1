@@ -243,7 +243,7 @@ def main():
     <h2>Flashing Instructions</h2>
     <ol>
       <li>Back up your M-VAVE FM-1 factory flash first (e.g. with <code>MvaveFM1Unbricker</code>).</li>
-      <li>Connect your FM-1 over USB and run <code>python3 tools/fm1_install.py gaze-fm1.fwsc</code> (or flash via Chrome/Edge on the FM-1 Firmware Hub).</li>
+      <li>Connect your FM-1 over USB and run <code>python3 tools/fm1_install.py gaze-fm1.fwsc</code>.</li>
       <li>See the <a href="manual.html" style="color:#ff8fb8;">User Manual</a> and <a href="cheatsheet.html" style="color:#ff8fb8;">1-Page Cheat Sheet</a> for controls.</li>
     </ol>
     """

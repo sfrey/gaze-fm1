@@ -15,7 +15,7 @@ Both the M-VAVE FM-1 hardware and the Web Studio run the **exact same C firmware
 | **Step Sequence Editing** | Step-record via `REC` + keys (`SEL`=Rest, `ARP`=Tie, `OCT-`=Undo) | Step-record **plus** clickable 16-step grid (click Note/Tie/Rest, scroll wheel ±1st / Shift+scroll ±1 oct), `+ Tie`, `Undo`, `Rate`, `Copy→Next` |
 | **Storage & Persistence** | Internal SPI NOR flash (`SAVE` button; supports P25Q80 & UC25HQ80) | Browser `localStorage` (auto-saves `S1–S8`, rates, Song Chain & 4-Section Map) |
 | **Audio / MIDI / Rig Export** | Live stereo audio out + USB/TRS MIDI I/O; full flash backup via USB tools | **Record WAV** (44.1 kHz stereo), **Export .mid** (Type 1 MIDI), **Export/Import Rigs (.json)**, **Share Link (`#rig=`)**, Web MIDI input |
-| **Firmware Updates / Rescue** | USB flash (`fm1_install.py` / Firmware Hub); hold `OCT-` at power-on for USB rescue | Embedded `gaze-fm1.fwsc` download (in `gaze-fm1-standalone.html` or `download.html`) |
+| **Firmware Updates / Rescue** | USB flash (`fm1_install.py`); hold `OCT-` at power-on for USB rescue | Embedded `gaze-fm1.fwsc` download (in `gaze-fm1-standalone.html` or `download.html`) |
 
 ---
 
@@ -140,7 +140,7 @@ Choose playback mode in **`PLAYBACK:`** (Web) or on **`SEQ` 3× (`SONG`)**:
 ### On M-VAVE FM-1 Hardware
 - **Save**: Press **`SAVE`**. If playback is stopped, GAZE-1 writes your active patch, all **8 sequence slots (`S1–S8`)**, per-slot `1× / ½×` rates, Song Chain, 4-Section Map, and Backing Band toggle immediately to internal SPI NOR flash (`SAVED TO FLASH`). If audio is playing, it displays `WILL SAVE ON STOP` and writes cleanly as soon as you stop playback so there is never an audio glitch.
 - **Load**: Everything saved to flash loads automatically on power-on.
-- **Export / Back Up Hardware Flash**: Connect the FM-1 over USB and use `MvaveFM1Unbricker` or the FM-1 Firmware Hub backup tool to dump your unit's flash image to your computer.
+- **Export / Back Up Hardware Flash**: Connect the FM-1 over USB and use `MvaveFM1Unbricker` to dump your unit's flash image to your computer.
 
 ### In the Web Studio & Standalone HTML
 - **Auto-Save & Auto-Load (Sequences & Song Arrangements)**: All 8 sequence slots (`S1–S8`), step rates, Song Chain, 4-Section Map, and Backing Band state **auto-save** to browser `localStorage` (`gaze_fm1_seq_slots_v1` and `gaze_fm1_seq_song_v1`) whenever you record or edit, and **auto-load** the next time you open the page in the same browser.

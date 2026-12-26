@@ -29,7 +29,7 @@ Open the [Live Web Studio](https://sfrey.github.io/gaze-fm1/) or [web/gaze-fm1-s
 ### Option B — Flash onto an M-VAVE FM-1
 1. Back up your FM-1's factory flash first and read the safety notice above.
 2. Connect your M-VAVE FM-1 over USB.
-3. Flash `build/gaze-fm1.fwsc` (identity `FM-1_960`, `612,235 B`) using the included installer or the FM-1 Firmware Hub in Chrome/Edge:
+3. Flash `build/gaze-fm1.fwsc` (identity `FM-1_960`, `612,235 B`) using the included installer:
    ```bash
    python3 tools/fm1_install.py build/gaze-fm1.fwsc
    ```
