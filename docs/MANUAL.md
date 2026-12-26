@@ -68,12 +68,17 @@ Control Lead Volume (`LLVL`, Knob 2), Lead Octave (`LOCT`, Knob 3), and Lead Voi
 7. **Unified Bypass (`BYP` page, `FX` 4×)**: Knob 1 `PEDAL` (1–7), Knob 2 `STATE` (`ON/BYP`), Knob 3 `ALL` (enable all), Knob 4 `ORDER` (`RV>FZ` / `FZ>RV`).
 
 ### 8 Percussion Kits (`BAND` Knob 3 `KIT`)
-Each drum is built from up to three layers (a tuned body, a knock or second shell tone, and a beater, wires or metal cluster) with its own pitch sweep and decay, and overlapping hits ring through each other. A drum-bus compressor and soft clip per kit add weight, and the kick and snare carry enough midrange to be heard on small speakers.
+Every kit is **recorded from different real drums** (free CC0 recordings), with alternate takes, soft snare takes for ghost notes, and its own drum-bus compressor. Hits ring over each other.
 
 All 8 kits feed subtle upper-percussion stereo chorus bloom while keeping the kick solid in the center:
-- **4 Classic Subtle Kits**: **`SHOEGAZE`** (`KIT`, balanced driving kit), **`TAPE LOOP`** (`TAPE`, lo-fi 1991 muffled loop + 16th tambourine), **`TAMB+SHKR`** (`TAMB`, airy percussion-only haze), **`SUBMERGED`** (`SUBM`, distant cathedral-washed drums).
-- **2 Acoustic Room / Bronze Kits**: **`LIVE ROOM`** (`ROOM`, 90s studio room kit with felt-beater kick, two-tone snare shell with ringing wires, and 6-oscillator metallic hats/cymbals) and **`BRONZE WASH`** (`BRNZ`, atmospheric deep pitch-drop snare + long shimmering bronze ride/crash wash + tambourine).
-- **2 Booming Stairwell Powerhouse Kits**: **`SLAM ROOM`** (`SLAM`, spacious slow-breathing half-time boom groove with a heavy 26" kick, deep cavernous beat-3 snare bloom, rolling floor-tom swells, and a headphone-balanced 117–860 Hz diffused stairwell chamber) and **`THUNDER WALL`** (`THDR`, relentless rolling floor/rack tom motorik wall locked with a warm 26" kick, deep snare, and the diffused stereo stairwell chamber).
+- **`SHOEGAZE`** (`KIT`): a big, rusty 1980s rock kit with a 24" kick.
+- **`TAPE LOOP`** (`TAPE`): a small 1970s-style kit through one old microphone, saturated and slowed: a sampled loop.
+- **`TAMB+SHKR`** (`TAMB`): cajon, djembe, brushed snare, shaker and tambourine.
+- **`SUBMERGED`** (`SUBM`): a marching bass drum and slowed snare from the far end of a hall.
+- **`LIVE ROOM`** (`ROOM`): a jazz-club kit played with sticks, mostly the room microphones.
+- **`BRONZE WASH`** (`BRNZ`): a brushed 20" snare, a buzzing kick, a sizzle ride and a cymbal struck with mallets.
+- **`SLAM ROOM`** (`SLAM`): every drum is a snare drum: a 20" kick with wires, a 22" snare and a china cymbal, crushed, plus the stairwell chamber.
+- **`THUNDER WALL`** (`THDR`): an undamped 24" kick, a stack of snares and an 18" floor tom tuned down, plus the stairwell chamber.
 
 ### The Drummer: 9 Grooves × 4 Fill Modes (`SEQ` Knobs 3–4, new in v0.95)
 The kit is how the drums **sound**; the groove is what the drummer **plays**. Every groove is a whole-song part, not a loop: a lighter verse, a crash-riding wall, a half-time bridge and an outro that thins to a heartbeat.

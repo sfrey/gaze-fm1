@@ -40,7 +40,7 @@ Open the [Live Web Studio](https://sfrey.github.io/gaze-fm1/) or [web/gaze-fm1-s
 ## What's New in v0.95 beta
 - **Whole songs, not loops**: four song forms (`SONG`, `SLOW BUILD`, `TWO PEAKS`, `DRONE`, 48–64 bars) with intro, verses, choruses, a bridge, a bigger last chorus and an outro that dissolves; chords change on the 4- and 8-bar phrase grid; every bar is 4/4.
 - **Melodies built like songs**: a 2-bar motif, its answer, the motif again and a cadence, with stepwise passing tones between chord tones (ideas from the tune maker in the sibling Valvette firmware); the second verse sings the same tune.
-- **New drum engine** (`firmware/src/gaze_drums.h`): layered, polyphonic drums with a drum-bus compressor, 8 re-voiced kits, and a kick and snare you can hear on small speakers through a wall of guitars.
+- **Recorded drums**: 8 kits, each sampled from different real drums (CC0 recordings, see `LICENSING.md`), with alternate takes, ghost-note takes and a drum-bus compressor per kit.
 - **A drummer**: 9 grooves (`AUTO`, `DRIVE`, `HALF-TIME`, `MOTORIK`, `BAGGY`, `FLOOR TOMS`, `BLAST`, `BALLAD`, and `LOOP '91`, the *Loveless*-style sampled loop that the `LOVELORN` patches now use) × 8 kits, and 4 fill modes (`PHRASE`, `OFF`, `EVERY 4`, `BUSY`): crashes on each new part, crash-riding walls, big fills and dead stops into choruses, a snare build into the last one. `SEQ` Knobs 3–4 on the FM-1 (drum level moved to `BAND` Knob 4), or the **Drummer** chips in the Web Studio.
 - v0.9 saves still load (groove `AUTO`, fills `PHRASE`).
 

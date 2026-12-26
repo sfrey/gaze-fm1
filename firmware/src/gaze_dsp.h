@@ -1196,7 +1196,7 @@ static void app_audio(int32_t *out, uint32_t n)
 #ifdef GAZE_AUDIT_SOLO
         GAZE_AUDIT_SOLO();                         /* tests/gaze_audit.c: solo one drum */
 #endif
-        gd_block(dkit_cur, p_drum_lv, b_end - blk, gd_dry, gd_side, gd_rev, gd_boom);
+        gd_block(dkit_cur, p_drum_lv, g_patch.drum_groove == GRV_LOOP, b_end - blk, gd_dry, gd_side, gd_rev, gd_boom);
 
         /* Chorus & Tape Delay smooth LFO targets */
         cho_lfo_ph += cho_lfo_inc * 16u;
