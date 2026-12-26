@@ -823,11 +823,14 @@ static void app_audio(int32_t *out, uint32_t n)
     /* Consume fresh heavy shoegaze drum & bass triggers smoothly */
     uint8_t dkit_cur = g_patch.drum_kit % DKIT_NMODES;
     int dkit_ac = (dkit_cur >= DKIT_ROOM);
+#ifdef GAZE_AUDIT_SOLO
+    GAZE_AUDIT_SOLO();                             /* tests/gaze_audit.c: solo one drum */
+#endif
     if (g_drums.kick_trig) {
         int32_t kt = 10500 + (int32_t)g_drums.kick_trig * 135 + (dsp_noise() >> 6); /* humanized */
         g_drums.k_target = kt;
-        g_drums.k_sub_env = (kt * 11) >> 4;
-        g_drums.k_clk_env = (dkit_cur == DKIT_STD || dkit_cur == DKIT_ROOM) ? ((kt * 5) >> 3) : (kt >> 2);
+        g_drums.k_sub_env = (dkit_cur >= DKIT_SLAM) ? ((kt * 11) >> 4) : ((kt * 4) >> 4); /* v0.95: less 40 Hz rumble */
+        g_drums.k_clk_env = (dkit_cur < DKIT_BRUSH) ? ((kt * 5) >> 3) : (kt >> 2); /* v0.95: every light kit knocks */
         g_drums.k_pitch_env = 32767;
         g_drums.kick_trig = 0;
     }
@@ -1254,14 +1257,16 @@ static void app_audio(int32_t *out, uint32_t n)
                 k_step     = 6400000u + (uint32_t)(g_drums.k_pitch_env * 250);     /* 155 -> 66 Hz warm wood kick */
                 k_sub_step = 5450000u + (uint32_t)(g_drums.k_pitch_env * 32);      /* 56 Hz controlled low warmth */
             } else {
-                g_drums.k_pitch_env = (g_drums.k_pitch_env * 892) >> 10;
-                if (!g_drums.k_target) g_drums.k_env = (g_drums.k_env * 978) >> 10;
-                g_drums.k_sub_env = (g_drums.k_sub_env * 984) >> 10;
-                g_drums.k_clk_env = (g_drums.k_clk_env * 760) >> 10;
+                g_drums.k_pitch_env = (g_drums.k_pitch_env * 952) >> 10; /* v0.95: a slower drop you hear as a thump */
+                /* v0.95: a kick with a body (~45 ms to -20 dB, the sub ~70 ms), not an 8 ms click */
+                if (!g_drums.k_target) g_drums.k_env = (g_drums.k_env * 1004) >> 10;
+                g_drums.k_sub_env = (g_drums.k_sub_env * 1010) >> 10;
+                g_drums.k_clk_env = (g_drums.k_clk_env * 910) >> 10;       /* v0.95: a ~4 ms knock, was ~1.4 ms */
+                /* v0.95: the body settles at 58 / 55 Hz (was 52 / 40 Hz, felt more than heard) */
                 k_step = (dkit_cur == DKIT_STD)
-                       ? (5050000u + (uint32_t)(g_drums.k_pitch_env * 390)) /* 175 -> 52 Hz driving punch */
-                       : (3895000u + (uint32_t)(g_drums.k_pitch_env * 340)); /* 155 -> 40 Hz */
-                k_sub_step = 3700000u + (uint32_t)(g_drums.k_pitch_env * 42);
+                       ? (5650000u + (uint32_t)(g_drums.k_pitch_env * 390)) /* 180 -> 58 Hz driving punch */
+                       : (5350000u + (uint32_t)(g_drums.k_pitch_env * 340)); /* 160 -> 55 Hz */
+                k_sub_step = 4300000u + (uint32_t)(g_drums.k_pitch_env * 42);
             }
         } else {
             g_drums.k_env = 0; g_drums.k_sub_env = 0; g_drums.k_clk_env = 0;
@@ -1276,8 +1281,9 @@ static void app_audio(int32_t *out, uint32_t n)
                 /* Lush ~130 ms room-blooming snare wire sustain */
                 g_drums.s_env = (g_drums.s_env * ((dkit_cur == DKIT_SLAM) ? 4070 : 4064)) >> 12;
             } else {
-                int32_t s_dec = (dkit_cur == DKIT_ROOM) ? 968
-                              : (dkit_cur == DKIT_BRUSH) ? 972 : 962;
+                /* v0.95: snare wires that ring (~40 ms to -20 dB) instead of a 6 ms tick */
+                int32_t s_dec = (dkit_cur == DKIT_ROOM) ? 1000
+                              : (dkit_cur == DKIT_BRUSH) ? 1002 : 998;
                 g_drums.s_env = (g_drums.s_env * s_dec) >> 10;
             }
         } else g_drums.s_env = 0;
@@ -1287,7 +1293,7 @@ static void app_audio(int32_t *out, uint32_t n)
                 g_drums.s_body_env  = (g_drums.s_body_env * ((dkit_cur == DKIT_SLAM) ? 4076 : 4072)) >> 12;
                 g_drums.s_pitch_env = (g_drums.s_pitch_env * 3910) >> 12;
             } else {
-                g_drums.s_body_env  = (g_drums.s_body_env * 954) >> 10;
+                g_drums.s_body_env  = (g_drums.s_body_env * 996) >> 10;     /* v0.95: the shell rings ~35 ms */
                 g_drums.s_pitch_env = (g_drums.s_pitch_env * 820) >> 10;
             }
             if (dkit_ac) {
@@ -1571,8 +1577,13 @@ static void app_audio(int32_t *out, uint32_t n)
                             g_drums.k_beater_lp += ((bnz - g_drums.k_beater_lp) * 1350) >> 12;
                             kc = (g_drums.k_beater_lp * g_drums.k_clk_env) >> 16;
                         } else {
-                            g_drums.k_clk_ph += 48000000u;
-                            int32_t kc_raw = (gaze_sine(g_drums.k_clk_ph) * g_drums.k_clk_env) >> ((dkit_cur == DKIT_STD) ? 16 : 17);
+                            /* v0.95: the knock rides 3x the body's falling pitch (~540 -> 170 Hz), with a soft
+                             * beater on it: the part of a kick small speakers and a loud band let through */
+                            g_drums.k_clk_ph += k_step * 3u;
+                            int32_t kc_raw = (gaze_sine(g_drums.k_clk_ph) * g_drums.k_clk_env) >> 16;
+                            int32_t bnz = dsp_noise();
+                            g_drums.k_beater_lp += ((bnz - g_drums.k_beater_lp) * 1350) >> 12;
+                            kc_raw += (g_drums.k_beater_lp * g_drums.k_clk_env) >> 17;
                             kc = (kc_raw * (g_drums.k_env >> 7)) >> 8; /* smooth 1 ms attack follows k_env */
                         }
                     }
@@ -1583,7 +1594,7 @@ static void app_audio(int32_t *out, uint32_t n)
                         drum_rev_send += k_big >> 1;
                         drum_boom_send += k_big >> 1;
                     } else {
-                        drum_dry += km + ks + kc;
+                        drum_dry += ((km * 3) >> 2) + ks + kc * 3;
                     }
                 }
                 if (g_drums.s_env || g_drums.s_body_env) {
@@ -1592,13 +1603,15 @@ static void app_audio(int32_t *out, uint32_t n)
                     int32_t nz = dsp_noise();
                     g_drums.s_nz_lp += ((nz - g_drums.s_nz_lp) * ((dkit_cur >= DKIT_SLAM) ? 1650 : (dkit_cur == DKIT_STD || dkit_cur == DKIT_ROOM) ? 2450 : 2150)) >> 12;
                     int32_t sh_hp = g_drums.s_nz_lp - g_drums.s_lp - ((g_drums.s_bp * 2200) >> 12);
-                    g_drums.s_bp = clamp16(g_drums.s_bp + ((sh_hp * 1450) >> 12));
-                    g_drums.s_lp = clamp16(g_drums.s_lp + ((g_drums.s_bp * 1450) >> 12));
+                    /* v0.95: the wires' band sits at ~1.4 kHz (was ~2.5 kHz) on the lighter kits: a snare with a
+                     * crack and a middle, not a hiss */
+                    int32_t s_fq = (dkit_cur >= DKIT_SLAM || dkit_cur == DKIT_ROOM) ? 1450 : 820;
+                    g_drums.s_bp = clamp16(g_drums.s_bp + ((sh_hp * s_fq) >> 12));
+                    g_drums.s_lp = clamp16(g_drums.s_lp + ((g_drums.s_bp * s_fq) >> 12));
                     int32_t body = ((gaze_sine(g_drums.s_ph) * 18 + gaze_sine(g_drums.s_ph2) * 14) >> 5);
                     int32_t crack = (dkit_cur >= DKIT_SLAM)
                                   ? (((g_drums.s_nz_lp - g_drums.s_lp) * g_drums.s_env) >> 19) /* warm, never a sharp slap */
-                                  : (dkit_cur == DKIT_STD || dkit_ac)
-                                  ? (((g_drums.s_nz_lp - g_drums.s_lp) * g_drums.s_env) >> ((dkit_cur == DKIT_ROOM) ? 17 : 18)) : 0;
+                                  : (((g_drums.s_nz_lp - g_drums.s_lp) * g_drums.s_env) >> ((dkit_cur == DKIT_ROOM) ? 17 : 18));
                     int32_t sn_body = (body * g_drums.s_body_env) >> 16;
                     if (dkit_cur >= DKIT_SLAM) {
                         sn_body = soft_sat((sn_body * 3) >> 1); /* warm 14x6.5" resonant snare shell without thump fatigue */
@@ -1661,26 +1674,28 @@ static void app_audio(int32_t *out, uint32_t n)
                 uint8_t dkit = dkit_cur;
                 if (dkit == DKIT_TAPE) {
                     /* Lo-fi 1991 sampled tape loop: warm 2.8 kHz muffled kit + boosted wash + tambourine */
-                    g_drums.d_lp_z += ((drum_dry - g_drums.d_lp_z) * 1450) >> 12;
-                    drum_dry = soft_sat(((g_drums.d_lp_z * 3 >> 2) + tamb_s) * p_drum_lv / 185);
-                    drum_dry = (drum_dry * 9) >> 4;
+                    /* v0.95: the tambourine goes through the tape too (it ticked on top of the loop) */
+                    g_drums.d_lp_z += ((drum_dry + (tamb_s >> 1) - g_drums.d_lp_z) * 1450) >> 12;
+                    drum_dry = soft_sat((g_drums.d_lp_z * 3 >> 2) * p_drum_lv / 185);
+                    drum_dry = (drum_dry * 13) >> 4;              /* v0.95: (9) as loud to the ear as the ticking loop was */
                     drum_rev_send = ((drum_rev_send + tamb_s) * p_drum_lv) / 160;
                 } else if (dkit == DKIT_TAMB) {
                     /* Percussion-only haze: soft muffled heartbeat + lush tambourine & brushed shaker in wash */
-                    g_drums.d_lp_z += ((drum_dry - g_drums.d_lp_z) * 620) >> 12;
-                    drum_dry = soft_sat(((g_drums.d_lp_z >> 2) + ((tamb_s * 5) >> 2)) * p_drum_lv / 180);
-                    drum_dry = (drum_dry * 8) >> 4;
+                    g_drums.d_lp_z += ((drum_dry - g_drums.d_lp_z) * 1100) >> 12; /* v0.95: (620) lets the kick's knock through */
+                    /* v0.95: the heartbeat is heard (was a quarter), the shaker no longer ticks over it */
+                    drum_dry = soft_sat((g_drums.d_lp_z + (tamb_s >> 1)) * p_drum_lv / 180);
+                    drum_dry = (drum_dry * 11) >> 4;              /* v0.95: (8) the heartbeat carries the loop */
                     drum_rev_send = (((g_drums.d_lp_z >> 1) + (tamb_s * 2)) * p_drum_lv) / 150;
                 } else if (dkit == DKIT_SUBM) {
                     /* Ultra-distant cathedral/warehouse drums: pulled back dry, drenched in FDN hall! */
                     g_drums.d_lp_z += ((drum_dry - g_drums.d_lp_z) * 1650) >> 12;
                     drum_dry = soft_sat((g_drums.d_lp_z * p_drum_lv) / 260);
-                    drum_dry = (drum_dry * 7) >> 4;
+                    drum_dry = (drum_dry * 5) >> 4;               /* v0.95: (7) its fuller kick stays as distant */
                     drum_rev_send = ((drum_rev_send + tamb_s) * p_drum_lv) / 125;
                 } else if (dkit == DKIT_ROOM) {
                     /* 90s Live Room acoustic kit: warm felt-beater kick, pitch-drop snare, bronze cymbals + lively room */
                     drum_dry = soft_sat(((drum_dry + (tamb_s >> 1)) * p_drum_lv) / 138);
-                    drum_dry = (drum_dry * 13) >> 4;
+                    drum_dry = (drum_dry * 10) >> 4;              /* v0.95: (13) the fuller kit at the same level */
                     drum_rev_send = ((drum_rev_send + tamb_s) * p_drum_lv) / 148;
                 } else if (dkit == DKIT_BRUSH) {
                     /* Bronze Wash atmospheric kit: deep resonant snare + long shimmering bronze cymbals drenched in hall */
@@ -1703,7 +1718,7 @@ static void app_audio(int32_t *out, uint32_t n)
                 } else {
                     /* DKIT_STD: driving shoegaze kit — punchy room-compressed kick/snare + crisp hat momentum */
                     drum_dry = soft_sat(((drum_dry + (tamb_s >> 1)) * p_drum_lv) / 132);
-                    drum_dry = (drum_dry * 14) >> 4;
+                    drum_dry = (drum_dry * 11) >> 4;              /* v0.95: (14) the fuller kit at the same level */
                     drum_rev_send = ((drum_rev_send + (tamb_s >> 1)) * p_drum_lv) / 185;
                 }
                 hat_side = (hat_side * p_drum_lv) / (dkit >= DKIT_SLAM ? 175 : 185);
@@ -1827,6 +1842,9 @@ static void app_audio(int32_t *out, uint32_t n)
                 mix_l = st_l + rev_add + ((hall_l * h_wet_eff) >> 12) + bass_s + drum_dry + droom_l - hat_side;
                 mix_r = st_r + rev_add + ((hall_r * h_wet_eff) >> 12) + bass_s + drum_dry + droom_r + hat_side;
             }
+#ifdef GAZE_AUDIT_STEM
+            GAZE_AUDIT_STEM(drum_dry + ((droom_l + droom_r) >> 1), (mix_l + mix_r) >> 1); /* tests/gaze_audit.c: drum stem */
+#endif
 
             /* Harmonic Guitar Amp Feedback Swell (PUNCH_FEEDBACK): sings at chord root octave + 12th! */
             if (g_fb_env > 16) {
