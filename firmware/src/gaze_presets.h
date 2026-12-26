@@ -272,7 +272,7 @@ static const gaze_patch_t GAZE_PRESETS[GAZE_NPRESETS] = {
     /* 0: LOVELORN — Velvet Oh vocal (Mid) + Lo-fi Tape Loop drums */
     {"LOVELORN",   STYLE_LOVELESS,  2, 74, 78, 56, 82,  76, 36, 46,  68, 48, 72, 26,  14, 58, 86, 68,  34, 52, 42,  66, 3, 44, 58,  118, 76, 74, 72,  4, 11,  48, 0, 0, 12,  86, 80, 0,  GTR_JAZZMASTER, REV_SPX90,   72, 18, 38, TREM_SINE, LEAD_FUZZG, 1, DKIT_TAPE, GRV_LOOP, FILL_PHRASE},
     /* 1: SWOON-DUB — Haze Aah vocal (Mid) + Tape Loop + 16th tambourine */
-    {"SWOON-DUB",  STYLE_SOON_DUB,  3, 62, 64, 62, 78,  68, 22, 56,  86, 64, 66, 30,  10, 52, 82, 60,  46, 44, 34,  58, 1, 50, 44,  112, 82, 84, 82,  2, 23,  42, 0, 0, 56,  82, 86, 0,  GTR_JAZZMASTER, REV_BLOOM,   66, 38, 46, TREM_PAN,  LEAD_FLUTE, 1, DKIT_TAPE, GRV_AUTO, FILL_PHRASE},
+    {"SWOON-DUB",  STYLE_SOON_DUB,  3, 62, 64, 62, 78,  68, 22, 56,  86, 64, 66, 30,  10, 52, 82, 60,  46, 44, 34,  58, 1, 50, 44,  112, 82, 76, 82,  2, 23,  42, 0, 0, 56,  82, 86, 0,  GTR_JAZZMASTER, REV_BLOOM,   66, 38, 46, TREM_PAN,  LEAD_FLUTE, 1, DKIT_TAPE, GRV_AUTO, FILL_PHRASE},
     /* 2: SOULHAZE — Angel Vox (Mid) + Submerged cathedral drums */
     {"SOULHAZE",   STYLE_SOUVLAKI,  5, 42, 34, 74, 90,  52, 10, 68,  84, 82, 92, 72,  26, 64, 88, 82,  28, 36, 36,  72, 3, 62, 26,   94, 66, 62, 78,  7, 37,  58, 0, 0,  8,  84, 72, 1,  GTR_JAZZMASTER, REV_BLOOM,   78, 32, 32, TREM_PAN,  LEAD_BELL,  1, DKIT_SUBM, GRV_AUTO, FILL_PHRASE},
     /* 3: ELSEWHERE — Soft Hum vocal (Mid) + 90s Live Room acoustic kit (paired w/ P6 MIST TRAIL) */
