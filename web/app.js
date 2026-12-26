@@ -418,7 +418,7 @@ registerProcessor('gaze-audio-worklet', GazeAudioWorklet);
   const LEAD_VOICE_NAMES = ['DREAM OOH', 'HAZE AAH', 'CHOIR AHH', 'ANGEL VOX', 'SOFT HUM', 'DUSK VOX', 'VELVET OH', 'SIGH ECHO'];
   const LEAD_OCT_NAMES = ['LOW -1', 'MID 0', 'HIGH +1'];
   const DKIT_NAMES = ['SHOEGAZE KIT', 'TAPE LOOP', 'TAMB + SHAKER', 'SUBMERGED', 'LIVE ROOM', 'BRONZE WASH', 'SLAM ROOM', 'THUNDER WALL'];
-  const GRV_NAMES = ['AUTO', 'DRIVE', 'HALF-TIME', 'MOTORIK', 'BAGGY', 'FLOOR TOMS', 'BLAST', 'BALLAD'];
+  const GRV_NAMES = ['AUTO', 'DRIVE', 'HALF-TIME', 'MOTORIK', 'BAGGY', 'FLOOR TOMS', 'BLAST', 'BALLAD', "LOOP '91"];
   const FILL_NAMES = ['PHRASE', 'OFF', 'EVERY 4', 'BUSY'];
   const FORM_NAMES = ['SONG', 'SLOW BUILD', 'TWO PEAKS', 'DRONE'];
   const dgrvVal = document.getElementById('dgrv-val');

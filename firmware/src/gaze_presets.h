@@ -143,13 +143,15 @@ enum {
     GRV_TOMS    = 5,  /* floor-tom 3-3-2 pulse instead of hats: the tribal swirl */
     GRV_BLAST   = 6,  /* blackgaze: half-time verse, blast beat under the wall */
     GRV_BALLAD  = 7,  /* slow dream-pop: cross-stick, shaker, soft ride, the wall barely lifts */
-    GRV_NMODES  = 8
+    GRV_LOOP    = 8,  /* 1991 sampled loop (the Loveless way): one fat kick/snare bar + a 16th tambourine loop, played
+                       * identically every bar at a dead-steady tempo, almost no cymbals, edits instead of fills */
+    GRV_NMODES  = 9
 };
 static const char *const GRV_NAMES[GRV_NMODES] = {
-    "AUTO", "DRIVE", "HALF-TIME", "MOTORIK", "BAGGY", "FLOOR TOMS", "BLAST", "BALLAD"
+    "AUTO", "DRIVE", "HALF-TIME", "MOTORIK", "BAGGY", "FLOOR TOMS", "BLAST", "BALLAD", "LOOP '91"
 };
 static const char *const GRV_SHORT[GRV_NMODES] = {
-    "AUTO", "DRIV", "HALF", "MOTR", "BAGY", "TOMS", "BLST", "BALD"
+    "AUTO", "DRIV", "HALF", "MOTR", "BAGY", "TOMS", "BLST", "BALD", "LOOP"
 };
 
 /* v0.95 Drum Fills: when the drummer fills */
@@ -232,7 +234,7 @@ typedef struct {
     uint8_t drum_kit;       /* 0..7 DKIT_STD..DKIT_THUNDER */
 
     /* v0.95: the drummer's part (appended: older saves load with AUTO / PHRASE) */
-    uint8_t drum_groove;    /* 0..7 GRV_AUTO..GRV_BALLAD */
+    uint8_t drum_groove;    /* 0..8 GRV_AUTO..GRV_LOOP */
     uint8_t drum_fill;      /* 0..3 FILL_PHRASE..FILL_BUSY */
 } gaze_patch_t;
 
@@ -268,7 +270,7 @@ static const char *const ARP_MODE_NAMES[ARP_NMODES] = {
 /* 16 curated factory shoegaze presets (diverse lead voices, registers & all 8 percussion characters) */
 static const gaze_patch_t GAZE_PRESETS[GAZE_NPRESETS] = {
     /* 0: LOVELORN — Velvet Oh vocal (Mid) + Lo-fi Tape Loop drums */
-    {"LOVELORN",   STYLE_LOVELESS,  2, 74, 78, 56, 82,  76, 36, 46,  68, 48, 72, 26,  14, 58, 86, 68,  34, 52, 42,  66, 3, 44, 58,  118, 76, 74, 72,  4, 11,  48, 0, 0, 12,  86, 80, 0,  GTR_JAZZMASTER, REV_SPX90,   72, 18, 38, TREM_SINE, LEAD_FUZZG, 1, DKIT_TAPE, GRV_AUTO, FILL_PHRASE},
+    {"LOVELORN",   STYLE_LOVELESS,  2, 74, 78, 56, 82,  76, 36, 46,  68, 48, 72, 26,  14, 58, 86, 68,  34, 52, 42,  66, 3, 44, 58,  118, 76, 74, 72,  4, 11,  48, 0, 0, 12,  86, 80, 0,  GTR_JAZZMASTER, REV_SPX90,   72, 18, 38, TREM_SINE, LEAD_FUZZG, 1, DKIT_TAPE, GRV_LOOP, FILL_PHRASE},
     /* 1: SWOON-DUB — Haze Aah vocal (Mid) + Tape Loop + 16th tambourine */
     {"SWOON-DUB",  STYLE_SOON_DUB,  3, 62, 64, 62, 78,  68, 22, 56,  86, 64, 66, 30,  10, 52, 82, 60,  46, 44, 34,  58, 1, 50, 44,  112, 82, 84, 82,  2, 23,  42, 0, 0, 56,  82, 86, 0,  GTR_JAZZMASTER, REV_BLOOM,   66, 38, 46, TREM_PAN,  LEAD_FLUTE, 1, DKIT_TAPE, GRV_AUTO, FILL_PHRASE},
     /* 2: SOULHAZE — Angel Vox (Mid) + Submerged cathedral drums */
@@ -286,9 +288,9 @@ static const gaze_patch_t GAZE_PRESETS[GAZE_NPRESETS] = {
 
     /* 8..15: Alternate Shoegaze Voicings */
     /* 8: WHILE ASLP — Warm alto Dream Ooh (Mid) + Tape Loop drums */
-    {"WHILE ASLP", STYLE_LOVELESS,  2, 82, 80, 60, 84,  80, 40, 50,  72, 50, 74, 32,  12, 56, 88, 68,  38, 60, 44,  70, 3, 54, 60,  112, 80, 78, 74,  2, 17,  44, 0, 0, 10,  86, 82, 0,  GTR_JAZZMASTER, REV_SPX90,   74, 24, 42, TREM_SINE, LEAD_VOX,   1, DKIT_TAPE, GRV_AUTO, FILL_PHRASE},
+    {"WHILE ASLP", STYLE_LOVELESS,  2, 82, 80, 60, 84,  80, 40, 50,  72, 50, 74, 32,  12, 56, 88, 68,  38, 60, 44,  70, 3, 54, 60,  112, 80, 78, 74,  2, 17,  44, 0, 0, 10,  86, 82, 0,  GTR_JAZZMASTER, REV_SPX90,   74, 24, 42, TREM_SINE, LEAD_VOX,   1, DKIT_TAPE, GRV_LOOP, FILL_PHRASE},
     /* 9: FROM HERE — Submerged alto Dream Ooh (Low -1) + Tambourine & Shaker haze */
-    {"FROM HERE",  STYLE_LOVELESS,  6, 92, 86, 48, 94,  96, 48, 40,  78, 60, 86, 34,  34, 68, 94, 86,  24, 74, 62,  80, 1, 46, 66,   88, 64, 64, 62,  6, 29,  74, 0, 0, 18,  90, 76, 0,  GTR_JAZZMASTER, REV_BACKGRN, 94, 36, 28, TREM_PAN,  LEAD_VOX,   0, DKIT_TAMB, GRV_AUTO, FILL_PHRASE},
+    {"FROM HERE",  STYLE_LOVELESS,  6, 92, 86, 48, 94,  96, 48, 40,  78, 60, 86, 34,  34, 68, 94, 86,  24, 74, 62,  80, 1, 46, 66,   88, 64, 64, 62,  6, 29,  74, 0, 0, 18,  90, 76, 0,  GTR_JAZZMASTER, REV_BACKGRN, 94, 36, 28, TREM_PAN,  LEAD_VOX,   0, DKIT_TAMB, GRV_LOOP, FILL_PHRASE},
     /* 10: ALYSIA — Breathy Haze Aah (Mid) + Shimmering Bronze Wash kit */
     {"ALYSIA",     STYLE_SOUVLAKI,  5, 36, 28, 78, 86,  44,  6, 74,  88, 80, 88, 56,  18, 60, 84, 76,  30, 32, 30,  64, 3, 60, 20,  102, 72, 68, 68,  9, 43,  50, 0, 0,  8,  84, 76, 1,  GTR_RICK12,     REV_BLOOM,   70, 28, 34, TREM_SINE, LEAD_FLUTE, 1, DKIT_BRUSH, GRV_AUTO, FILL_PHRASE},
     /* 11: MIST TRAIL — Angel Vox (Mid) + 90s Live Room acoustic kit */
@@ -300,7 +302,7 @@ static const gaze_patch_t GAZE_PRESETS[GAZE_NPRESETS] = {
     /* 14: SWIRL HAZE — Lush Sigh Echo (Mid) + Spacious Half-Time Slam Room boom (paired w/ P12 SOFT TREMOR) */
     {"SWIRL HAZE", STYLE_SOMETIMES, 0, 48, 86, 56, 86,  82, 28, 42,  64, 58, 82, 26,  30, 62, 90, 76,  24, 24, 36,  84, 1, 44, 72,   98, 72, 72, 58,  2, 83,  28, 0, 0,  8,  90, 84, 0,  GTR_JAZZMASTER, REV_BLOOM,   84, 26, 30, TREM_SINE, LEAD_GLIDE, 1, DKIT_SLAM, GRV_AUTO, FILL_PHRASE},
     /* 15: ALL U NEED — Velvet Oh vocal (Mid) + Booming Thunder Wall drums (paired w/ P10 SUGAR BLUR) */
-    {"ALL U NEED", STYLE_LOVELESS,  3, 78, 84, 66, 82,  76, 46, 54,  66, 46, 72, 30,  10, 54, 86, 64,  44, 56, 40,  68, 3, 56, 62,  126, 86, 84, 70,  9, 97,  36, 0, 0, 10,  88, 82, 0,  GTR_JAGUAR,     REV_SPX90,   68, 48, 64, TREM_CHOP, LEAD_FUZZG, 1, DKIT_THUNDER, GRV_AUTO, FILL_PHRASE},
+    {"ALL U NEED", STYLE_LOVELESS,  3, 78, 84, 66, 82,  76, 46, 54,  66, 46, 72, 30,  10, 54, 86, 64,  44, 56, 40,  68, 3, 56, 62,  126, 86, 84, 70,  9, 97,  36, 0, 0, 10,  88, 82, 0,  GTR_JAGUAR,     REV_SPX90,   68, 48, 64, TREM_CHOP, LEAD_FUZZG, 1, DKIT_THUNDER, GRV_LOOP, FILL_PHRASE},
 };
 
 /* ---- Guitar-authentic Shoegaze Chord Voicings ----

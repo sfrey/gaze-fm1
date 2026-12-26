@@ -1075,16 +1075,18 @@ static void song_mutate(void)
     /* A drummer who suits the style (AUTO keeps the style's own beat) */
     {
         static const uint8_t STYLE_GRV[8][4] = {
-            {GRV_AUTO,    GRV_DRIVE,   GRV_HALF,    GRV_BAGGY},   /* LOVELORN */
-            {GRV_BAGGY,   GRV_BAGGY,   GRV_AUTO,    GRV_MOTORIK}, /* SWOON-DUB */
+            {GRV_LOOP,    GRV_LOOP,    GRV_DRIVE,   GRV_BAGGY},   /* LOVELORN */
+            {GRV_BAGGY,   GRV_BAGGY,   GRV_LOOP,    GRV_MOTORIK}, /* SWOON-DUB */
             {GRV_HALF,    GRV_BALLAD,  GRV_AUTO,    GRV_TOMS},    /* SOULHAZE */
             {GRV_DRIVE,   GRV_MOTORIK, GRV_AUTO,    GRV_DRIVE},   /* ELSEWHERE */
             {GRV_HALF,    GRV_BALLAD,  GRV_TOMS,    GRV_AUTO},    /* SOMEWHEN */
             {GRV_BLAST,   GRV_BLAST,   GRV_DRIVE,   GRV_AUTO},    /* BLACKGAZE */
             {GRV_BALLAD,  GRV_AUTO,    GRV_TOMS,    GRV_HALF},    /* AMBIENT */
-            {GRV_DRIVE,   GRV_MOTORIK, GRV_HALF,    GRV_AUTO}     /* NEOGAZE */
+            {GRV_DRIVE,   GRV_MOTORIK, GRV_LOOP,    GRV_AUTO}     /* NEOGAZE */
         };
         g_patch.drum_groove = STYLE_GRV[next_style & 7u][(r >> 20) & 3u];
+        /* the loop mostly comes off the muffled tape-loop kit, as it did in 1991 */
+        if (g_patch.drum_groove == GRV_LOOP && ((r >> 25) & 3u) != 0u) g_patch.drum_kit = DKIT_TAPE;
         g_patch.drum_fill = ((r >> 22) & 7u) == 0u ? FILL_FOUR : FILL_PHRASE;
     }
     g_song.gen_mode = (uint8_t)((g_song.gen_mode + 1u + ((r >> 16) % (GEN_NMODES - 1u))) % GEN_NMODES);
@@ -1234,6 +1236,18 @@ static uint8_t song_pick_fill(uint32_t r)
         if (fm != FILL_PHRASE && (g_song.part_bar & 3u) == 3u) return FK_SMALL;
         return (fm == FILL_BUSY && (g_song.part_bar & 1u)) ? FK_PICKUP : FK_NONE;
     }
+    if ((g_patch.drum_groove % GRV_NMODES) == GRV_LOOP) {
+        /* a sampled loop doesn't fill: it gets cut. A dead stop before a wall, the loop dropping out for a beat
+         * between parts, a snare build only into the last chorus; EVERY 4 / BUSY add a snare pickup */
+        if (last && nxt != 255u) {
+            const gaze_form_t *f = &GAZE_FORMS[g_song.form_tpl % GAZE_NFORMS];
+            if (nxt == SEC_WALL && sec != SEC_WALL && (f->p[(g_song.form_part + 1u) % f->n].flags & PART_FINAL)) return FK_BUILD;
+            if (nxt == SEC_WALL && sec != SEC_WALL) return FK_STOP;
+            return (r & 1u) ? FK_STOP : FK_PICKUP;
+        }
+        if (fm != FILL_PHRASE && (g_song.part_bar & 3u) == 3u && !(g_song.part_flags & PART_OUTRO)) return FK_PICKUP;
+        return FK_NONE;
+    }
     if (last && nxt != 255u) {
         const gaze_form_t *f = &GAZE_FORMS[g_song.form_tpl % GAZE_NFORMS];
         uint8_t nflags = f->p[(g_song.form_part + 1u) % f->n].flags;
@@ -1278,7 +1292,10 @@ static const gaze_grv_bar_t GRV_BARS[GRV_NMODES][2] = {
     /* BLAST: half-time verse on the hats -> wall: kick and snare alternating 16ths under a crash-ride */
     {{0x0401, 0x0100, 0, 0x1111, 0, 0, 0},           {0x5555, 0xAAAA, 0, 0x1111, 0, 0, 1}},
     /* BALLAD: cross-stick on 3, shaker 8ths -> wall: soft backbeat, ride, shaker */
-    {{0x0401, 0x0100, 0, 0, 0, 0x5555, 0},           {0x0441, 0x1010, 0, 0x1111, 0, 0x5555, 1}}
+    {{0x0401, 0x0100, 0, 0, 0, 0x5555, 0},           {0x0441, 0x1010, 0, 0x1111, 0, 0x5555, 1}},
+    /* LOOP '91: kick 1, 1-a, 3, 3-and; a big snare on 2 and 4 with a ghost on 4-a; no hats, a 16th tambourine
+     * loop -> wall: the same loop (a sample doesn't change) with one more kick on 4-and */
+    {{0x0509, 0x1010, 0x8000, 0, 0, 0xFFFF, 0},      {0x4509, 0x1010, 0x8000, 0, 0, 0xFFFF, 0}}
 };
 
 /* The groove's hits on step st (deterministic: the beat grid shows it too).
@@ -1303,7 +1320,7 @@ static void song_groove_hits(uint8_t grv, uint8_t st, uint8_t sec, uint8_t pflag
         if (st == 8u) out[1] = (grv == GRV_BALLAD) ? 52u : 78u;
         if ((st & 3u) == 0u) {
             if (grv == GRV_TOMS) { out[3] = 72u; out[4] = 0u; }
-            else if (grv == GRV_BALLAD) out[5] = 50u;
+            else if (grv == GRV_BALLAD || grv == GRV_LOOP) out[5] = 50u;
             else out[2] = 60u;
         }
         return;
@@ -1312,13 +1329,15 @@ static void song_groove_hits(uint8_t grv, uint8_t st, uint8_t sec, uint8_t pflag
         /* the drummer comes in on the cymbals (or toms, or shaker) before the beat */
         if ((st & 3u) == 0u) {
             if (grv == GRV_TOMS) { out[3] = (uint8_t)(60u + sprog * 10u); out[4] = 0u; }
+            else if (grv == GRV_LOOP) out[5] = (uint8_t)((st & 3u) == 2u ? 60u + sprog * 8u : 34u + sprog * 6u);
             else if (grv == GRV_BALLAD || grv == GRV_BAGGY) out[5] = (uint8_t)(44u + sprog * 8u);
             else out[2] = (uint8_t)(54u + sprog * 8u);
         }
         return;
     }
     gb = &GRV_BARS[grv][wall ? 1 : 0];
-    if (gb->k & b) out[0] = (st == 0u) ? 118u : (st == 8u) ? 108u : (grv == GRV_BLAST && wall) ? 98u : 96u;
+    if (gb->k & b) out[0] = (st == 0u) ? 118u : (st == 8u) ? 108u : (grv == GRV_BLAST && wall) ? 98u
+                          : (grv == GRV_LOOP) ? ((st == 3u) ? 74u : 92u) : 96u;
     if (gb->s & b) out[1] = (grv == GRV_BALLAD && !wall) ? 56u : (grv == GRV_BALLAD) ? 92u
                           : (grv == GRV_BLAST && wall) ? 90u : 114u;
     else if (gb->g & b) out[1] = 38u;
@@ -1337,7 +1356,12 @@ static void song_groove_hits(uint8_t grv, uint8_t st, uint8_t sec, uint8_t pflag
         out[4] = (wall && (st == 14u || st == 6u)) ? 1u : 0u;
         if (wall) out[3] = (uint8_t)(out[3] + 8u);
     }
-    if (gb->tb & b) out[5] = (st == 4u || st == 12u) ? 92u : ((st & 1u) ? 40u : 58u);
+    if (gb->tb & b) {
+        out[5] = (st == 4u || st == 12u) ? 92u : ((st & 1u) ? 40u : 58u);
+        /* the loop's tambourine leans on the off-beat 8ths and rises a little in the wall */
+        if (grv == GRV_LOOP) out[5] = (uint8_t)(((st & 3u) == 2u ? 82u : (st & 1u) ? 44u : 60u) + (wall ? 12u : 0u));
+    }
+    if (grv == GRV_LOOP && gb->s & b) out[1] = 122u;   /* one fat, thuddy, compressed snare */
 }
 
 /* Play the groove on this step, with a drummer's dynamics and a little human unevenness */
@@ -1347,8 +1371,9 @@ static void song_play_groove(uint8_t grv, uint8_t st, uint8_t sec, uint8_t pflag
     uint32_t sc, r = song_rand(), k;
     (void)bar_in_4;
     song_groove_hits(grv, st, sec, pflags, sprog, h);
-    /* section dynamics (% of the written velocity) */
-    sc = (sec == SEC_WALL) ? ((pflags & PART_FINAL) ? 106u : 100u)
+    /* section dynamics (% of the written velocity); a sampled loop plays at one level, only faded in and out */
+    if (grv == GRV_LOOP && (sec == SEC_VERSE || sec == SEC_WALL)) sc = 98u;
+    else sc = (sec == SEC_WALL) ? ((pflags & PART_FINAL) ? 106u : 100u)
        : (sec == SEC_VERSE) ? ((pflags & PART_SECOND) ? 92u : 88u)
        : (sec == SEC_INTRO) ? (70u + sprog * 7u)
        : (pflags & PART_OUTRO) ? (80u - sprog * 10u) : 76u;
@@ -1358,7 +1383,7 @@ static void song_play_groove(uint8_t grv, uint8_t st, uint8_t sec, uint8_t pflag
         crash = (k == 2u && h[k] >= 128u);
         v = crash ? (h[k] & 127u) : h[k];
         v = (v * sc) / 100u;
-        v = v + (r & 7u);                       /* 0..7 louder: no two hits the same */
+        if (grv != GRV_LOOP) v = v + (r & 7u);  /* 0..7 louder: no two hits the same (a sample is always the same) */
         r >>= 3;
         if (v > 127u) v = 127u;
         if (v < 8u) v = 8u;
@@ -1387,7 +1412,7 @@ static void song_drum_overlay(uint8_t st, uint8_t sec, uint8_t pflags, int crash
     uint8_t sn = 0u, tm = 0u, tp = 0u, kk = 0u, quiet = 0u;
 
     /* the downbeat of a new part: a crash and a solid kick (soft on the outro) */
-    if (crash_pt && g_song.part_bar == 0u) {
+    if (crash_pt && g_song.part_bar == 0u && ((g_patch.drum_groove % GRV_NMODES) != GRV_LOOP || sec == SEC_WALL)) {
         uint8_t cv = (sec == SEC_WALL) ? ((pflags & PART_FINAL) ? 250u : 240u) : (pflags & PART_OUTRO) ? 196u : 214u;
         if (g_drums.hat_trig < cv) g_drums.hat_trig = cv;
         if (g_drums.kick_trig < 104u) g_drums.kick_trig = (pflags & PART_OUTRO) ? 92u : 112u;
@@ -1545,6 +1570,8 @@ static void song_audio_tick(uint32_t n_frames)
             /* a live band breathes a beat or two either way, and pushes a little in the walls */
             g_song.bpm_drift = (int8_t)song_drift_walk(g_song.bpm_drift, rv >> 12, 1, 2);
             if (g_song.section == SEC_WALL && g_song.bpm_drift < 1) g_song.bpm_drift = 1;
+            /* a sampled loop is locked to the clock: the band plays to it */
+            if ((g_patch.drum_groove % GRV_NMODES) == GRV_LOOP) g_song.bpm_drift = 0;
         } else {
             /* Keep tempo strictly locked when accompanying a user sequence */
             g_song.bpm_drift = 0;

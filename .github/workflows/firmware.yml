@@ -1,0 +1,78 @@
+# GAZE-1: build the FM-1 firmware from source and keep the served copy in step with the code, so nobody has to
+# build it to try a branch. On a push that changes the firmware (or by hand), GitHub Actions builds
+# build/gaze-fm1.fwsc with the JieLi toolchain, copies it to web/gaze-fm1.fwsc (what the Pages download serves),
+# rebuilds the self-contained web/gaze-fm1-standalone.html, and commits both back to the branch.
+# main is left to pull requests (its Pages deploy serves what the merged branch committed).
+name: Build & Commit GAZE-1 Firmware
+
+on:
+  push:
+    branches-ignore: ['main']
+    paths:
+      - 'firmware/**'
+      - 'tools/**'
+      - 'build.sh'
+      - 'web/app.js'
+      - 'web/index.html'
+      - 'web/style.css'
+      - 'web/gaze-fm1.wasm'
+      - 'web/build_standalone.py'
+      - 'web/build_site.py'
+      - 'docs/MANUAL.md'
+      - 'docs/CHEATSHEET.md'
+      - '.github/workflows/firmware.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: firmware-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  firmware:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write          # commit the built firmware back to the branch
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Install Python packages
+        run: python3 -m pip install Pillow
+
+      - name: Install JieLi toolchain (pkgman.jieliapp.com)
+        run: sh tools/get_toolchain.sh
+
+      - name: Fetch JieLi AC79 SDK (required by package builder)
+        run: |
+          for i in 1 2 3; do
+            git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 \
+                https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git ~/fw-AC79_AIoT_SDK && break
+            rm -rf ~/fw-AC79_AIoT_SDK
+            sleep 20
+          done
+          test -d ~/fw-AC79_AIoT_SDK
+
+      - name: Build GAZE-1 FM-1 firmware
+        run: sh build.sh
+
+      - name: Serve it and rebuild the standalone studio
+        run: |
+          cp build/gaze-fm1.fwsc web/gaze-fm1.fwsc
+          python3 web/build_standalone.py
+          sha256sum web/gaze-fm1.fwsc
+
+      - name: Commit the firmware to the branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          git add web/gaze-fm1.fwsc web/gaze-fm1-standalone.html
+          if git diff --cached --quiet; then
+            echo "firmware already up to date"
+          else
+            git commit -m "Firmware: build web/gaze-fm1.fwsc and the standalone studio from ${GITHUB_SHA::7}"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi

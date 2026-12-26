@@ -61,6 +61,8 @@ static int run_song(const char *label, uint32_t bars_max)
             if (g_patch.drum_fill == FILL_PHRASE && g_song.fill_kind && g_song.fill_kind != FK_STOP && g_song.scene == 0u)
                 CHECK((uint8_t)(g_song.part_bar + 1u) == g_song.part_len || (g_song.part_len >= 16u && g_song.part_bar == 7u),
                       "%s fill mid-part (bar %u)", label, g_song.bar);
+            if ((g_patch.drum_groove % GRV_NMODES) == GRV_LOOP)
+                CHECK(g_song.bpm_drift == 0, "%s LOOP '91 tempo drifted (bar %u)", label, g_song.bar);
             bar++;
         }
         if (g_drums.kick_trig) { hits[0]++; if (verbose && strlen(line) < 150) strcat(line, (g_song.step == 0u) ? "K" : "k"); }

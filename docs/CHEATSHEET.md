@@ -13,7 +13,7 @@
 | **ENV** | `ENV` | `ATK` | `DEC` | `SUS` | `REL` |
 | **LFO** | `LFO` | `RATE` | `DEPTH` | `OP2` (Mod/Car) | `WOBBL` (tape) |
 | **EDIT** | `EDIT` | `DETUN` | `OP2RT` (ratio) | `OP3LV` | `OP4FB` |
-| **SEQ** (1×) | `SEQ` | `BPM` | `SONG` (P1–12/#) | `GROOV` (`AUTO/DRIV/HALF/MOTR/BAGY/TOMS/BLST/BALD`) | `FILLS` (`PHRS/OFF/4BAR/BUSY`) |
+| **SEQ** (1×) | `SEQ` | `BPM` | `SONG` (P1–12/#) | `GROOV` (`AUTO/DRIV/HALF/MOTR/BAGY/TOMS/BLST/BALD/LOOP`) | `FILLS` (`PHRS/OFF/4BAR/BUSY`) |
 | **SEQ** (2×) | `SEQ2` | `SLOT` (`S1–S8`) | `LLVL` (lead vol) | `LOCT` (octave) | `LVOC` (`OOH/AAH/CHR/ANG/HUM/DSK/VEL/SGH`) |
 | **SEQ** (3×) | `SONG` | `MODE` (SLOT/CHN/SEC) | `BAND` (SOLO/BAND) | `CHN+` (add/pop) | `CLR` (reset) |
 | **SEQ** (4×) | `SMAP` | `INTR` (`S1–S8`/AUTO) | `VRSE` (`S1–S8`/AUTO) | `WALL` (`S1–S8`/AUTO) | `HAZE` (`S1–S8`/AUTO) |
